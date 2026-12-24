@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>TriGuard · ICSE 2027</title>
+  <meta name="description" content="An LLM agent that checks why a static analysis warning fired and whether its detection rule matches the risk it claims to detect.">
+  <link rel="icon" href="media/TriGuard.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <nav aria-label="Project">
+    <div class="wrap">
+      <a class="brand" href="#top"><span class="logo" aria-hidden="true"></span>TriGuard</a>
+      <a href="#film">Film</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#citation">Cite</a>
+      <a class="github" href="https://github.com/MarkLee131/TriGuard">GitHub</a>
+    </div>
+  </nav>
+  <main>
+    <header class="wrap">
+      <div class="venue">ICSE 2027</div>
+      <h1>Triangulating SAST False Positives and Rule Defects through Semantic Consistency Checking</h1>
+      <p>TriGuard is an LLM agent that explains why a static analysis warning fired. It filters false positives and identifies flaws in the rules behind them.</p>
+      <ul class="authors" aria-label="Authors">
+        <li><a href="https://kaixuanli-ecnu.github.io/">Kaixuan Li</a><span>Nanyang Technological University</span></li>
+        <li><a href="mailto:yxchen@sei.ecnu.edu.cn">Yixiang Chen</a><span>East China Normal University</span></li>
+      </ul>
+    </header>
+
+    <section class="wrap" id="film" aria-label="Where Did “Weak” Come From?">
+      <video controls playsinline preload="metadata" poster="media/triguard-poster.jpg"
+             src="media/triguard-film.mp4" aria-label="TriGuard film with English text and music"></video>
+      <div class="poster" data-scene="0" hidden>
+        <canvas aria-hidden="true"></canvas>
+        <div class="imprint"><span class="logo" aria-hidden="true"></span>TRIGUARD</div>
+        <div class="frame">
+          <div class="scenes" aria-live="polite">
+            <div>
+              <h2>Where Did “Weak” Come From?</h2>
+              <p>Check the warning. <em>Question the rule.</em></p>
+            </div>
+            <div hidden>
+              <small>Mechanism &amp; Observation</small>
+              <h2>Did the code match?</h2>
+              <p>Yes. CodeQL looked for the name “EC”. Apache Dubbo used that name to request a key pair.</p>
+            </div>
+            <div hidden>
+              <small>Intent &amp; Observation</small>
+              <h2>Was this use weak?</h2>
+              <p>No. Dubbo chose a specific curve, secp256r1. The name alone gave CodeQL too little evidence to judge that choice.</p>
+            </div>
+            <div hidden>
+              <small>Intent &amp; Mechanism</small>
+              <h2>Is the rule too broad?</h2>
+              <p>Yes. Matching a name caught safe uses too. CodeQL maintainers merged a fix to the rule in #21594.</p>
+            </div>
+          </div>
+          <svg class="triangle" viewBox="0 0 500 470" aria-label="The Semantic Consistency Triangle connects Intent, Mechanism and Observation." role="img">
+            <defs>
+              <linearGradient id="ice" x2="1" y2=".6">
+                <stop stop-color="#2d78b4"/><stop offset=".5" stop-color="#deffff"/><stop offset="1" stop-color="#4bceff"/>
+              </linearGradient>
+              <linearGradient id="ore" x2=".7" y2="1">
+                <stop stop-color="#ba712c"/><stop offset=".55" stop-color="#fff6cd"/><stop offset="1" stop-color="#ffae38"/>
+              </linearGradient>
+              <radialGradient id="gem">
+                <stop stop-color="white"/><stop offset=".22" stop-color="#fff"/>
+                <stop offset=".4" stop-color="#96efff" stop-opacity=".8"/><stop offset="1" stop-color="#32c5ff" stop-opacity="0"/>
+              </radialGradient>
+              <path id="shape" d="M250 74Q82 158 68 389Q250 465 432 389Q418 158 250 74Z"/>
+              <g id="point">
+                <circle r="21" fill="url(#gem)"/>
+                <circle r="15" stroke="#a6deff" fill="none" opacity=".6"/>
+                <circle r="26" stroke="#a6deff" fill="none" opacity=".35" stroke-dasharray="2 4"/>
+              </g>
+              <g id="facet">
+                <path d="M250 74 68 389H432Z" stroke-width=".85"/>
+                <path d="M250 74V389M68 389 341 231.5M432 389 159 231.5"/>
+              </g>
+            </defs>
+            <g fill="none" stroke="#8bcaff" opacity=".37" stroke-width=".8">
+              <circle cx="250" cy="284" r="210" stroke-dasharray="2 6"/>
+              <circle cx="250" cy="284" r="220" stroke-opacity=".55"/>
+              <circle cx="250" cy="284" r="105"/>
+              <use href="#facet"/>
+              <use href="#facet" transform="translate(250 284) rotate(180) scale(.5) translate(-250 -284)"/>
+            </g>
+            <g class="lattice" fill="none" stroke-width=".95"></g>
+            <g fill="none" stroke-linecap="round" stroke-width="3">
+              <path class="edge mo" stroke="#87dfff" d="M68 389Q250 465 432 389"/>
+              <path class="edge io" stroke="url(#ice)" d="M432 389Q418 158 250 74"/>
+              <path class="edge im" stroke="url(#ore)" d="M250 74Q82 158 68 389"/>
+            </g>
+            <use href="#point" x="250" y="74"/><use href="#point" x="68" y="389"/><use href="#point" x="432" y="389"/>
+            <g fill="#e0f4ff" font-family="system-ui,sans-serif" font-size="19" text-anchor="middle" letter-spacing="1.2">
+              <text x="250" y="33">Intent</text>
+              <text x="76" y="442">Mechanism</text>
+              <text x="423" y="442">Observation</text>
+            </g>
+          </svg>
+        </div>
+        <div class="chapters" role="group" aria-label="Explore the three checks" hidden>
+          <button aria-pressed="true">Intro</button>
+          <button aria-pressed="false">Match</button>
+          <button aria-pressed="false">Risk</button>
+          <button aria-pressed="false">Rule</button>
+        </div>
+      </div>
+      <div class="caption">
+        <p>Where Did “Weak” Come From? · <span>1 min 48 sec</span></p>
+        <div class="film-tools">
+          <button type="button" id="switch-view" hidden>Explore the triangle</button>
+          <a id="download" href="media/triguard-film.mp4" download="TriGuard.mp4">Download MP4</a>
+        </div>
+      </div>
+      <details class="transcript">
+        <summary>English transcript</summary>
+        <ol>
+          <li><button type="button" data-time="1.833" aria-label="Play at 0:01">0:01</button><span>CodeQL · potentially weak</span></li>
+          <li><button type="button" data-time="3.233" aria-label="Play at 0:03">0:03</button><span>Where did “weak” come from?</span></li>
+          <li><button type="button" data-time="6.567" aria-label="Play at 0:06">0:06</button><span>The Meaning of Meaning C. K. Ogden and I. A. Richards</span></li>
+          <li><button type="button" data-time="12.3" aria-label="Play at 0:12">0:12</button><span>Ogden &amp; Richards, 1923 p. 11</span></li>
+          <li><button type="button" data-time="19.4" aria-label="Play at 0:19">0:19</button><span>“between Symbol and Referent no direct relation holds” Ogden &amp; Richards, 1923 p. 12</span></li>
+          <li><button type="button" data-time="26.033" aria-label="Play at 0:26">0:26</button><span>Can a name alone establish risk?</span></li>
+          <li><button type="button" data-time="31.4" aria-label="Play at 0:31">0:31</button><span>Triangulating SAST False Positives and Rule Defects through Semantic Consistency Checking</span></li>
+          <li><button type="button" data-time="34.667" aria-label="Play at 0:34">0:34</button><span>“two edges judge the warning and one judges the rule.”</span></li>
+          <li><button type="button" data-time="39.7" aria-label="Play at 0:39">0:39</button><span>The Semantic Consistency Triangle</span></li>
+          <li><button type="button" data-time="43.033" aria-label="Play at 0:43">0:43</button><span>Intent · What should the rule catch? Weak algorithms.</span></li>
+          <li><button type="button" data-time="45.967" aria-label="Play at 0:45">0:45</button><span>Mechanism · What does it match? An algorithm name.</span></li>
+          <li><button type="button" data-time="49.133" aria-label="Play at 0:49">0:49</button><span>Observation · What does the code do? It chooses a specific curve.</span></li>
+          <li><button type="button" data-time="52.1" aria-label="Play at 0:52">0:52</button><span>Did the code match the rule?</span></li>
+          <li><button type="button" data-time="55.333" aria-label="Play at 0:55">0:55</button><span>Yes. The rule matched “EC”.</span></li>
+          <li><button type="button" data-time="58.033" aria-label="Play at 0:58">0:58</button><span>What did Dubbo actually use? TriGuard · Listing 2 · p. 4</span></li>
+          <li><button type="button" data-time="62.333" aria-label="Play at 1:02">1:02</button><span>Was this use actually weak?</span></li>
+          <li><button type="button" data-time="64.967" aria-label="Play at 1:04">1:04</button><span>No. This warning is a false positive.</span></li>
+          <li><button type="button" data-time="67.467" aria-label="Play at 1:07">1:07</button><span>Why did the rule flag it?</span></li>
+          <li><button type="button" data-time="70.167" aria-label="Play at 1:10">1:10</button><span>The rule treated a name as evidence of risk.</span></li>
+          <li><button type="button" data-time="75.167" aria-label="Play at 1:15">1:15</button><span>False positive</span></li>
+          <li><button type="button" data-time="77.1" aria-label="Play at 1:17">1:17</button><span>The rule matched the name alone.</span></li>
+          <li><button type="button" data-time="79.867" aria-label="Play at 1:19">1:19</button><span>The code stayed the same. The rule changed.</span></li>
+          <li><button type="button" data-time="83" aria-label="Play at 1:23">1:23</button><span>TriGuard · Table VII · p. 10 CodeQL · #21594 · merged</span></li>
+          <li><button type="button" data-time="89.367" aria-label="Play at 1:29">1:29</button><span>13 rule defects across four tools.</span></li>
+          <li><button type="button" data-time="93.867" aria-label="Play at 1:33">1:33</button><span>Nine fixes merged upstream.</span></li>
+          <li><button type="button" data-time="99.567" aria-label="Play at 1:39">1:39</button><span>TriGuard Check the warning. Question the rule.</span></li>
+          <li><button type="button" data-time="102.867" aria-label="Play at 1:42">1:42</button><span>Kaixuan Li · Yixiang Chen Accepted at ICSE 2027 github.com/MarkLee131/TriGuard</span></li>
+        </ol>
+      </details>
+    </section>
+
+    <section id="method" class="band">
+      <div class="wrap split">
+        <h2>Method</h2>
+        <div>
+          <h3>The Semantic Consistency Triangle</h3>
+          <p>Each warning brings together three pieces of evidence. The rule’s <strong>intent</strong> defines the risk. Its <strong>mechanism</strong> describes what the analyzer looks for. The <strong>observation</strong> captures what the program actually does.</p>
+          <p>TriGuard reads the rule documentation and follows the relevant code across functions as needed. It keeps the warning only if both checks involving the observed code pass. The third check compares the rule’s logic with its intent.</p>
+          <div class="experiment" hidden>
+            <h3>Try the three checks</h3>
+            <p>Toggle each check to see which decisions change.</p>
+            <button aria-pressed="true"><b>M–O</b><span>Does the code match the detection logic?</span><strong>Pass</strong></button>
+            <button aria-pressed="true"><b>I–O</b><span>Does the rule’s threat apply here?</span><strong>Pass</strong></button>
+            <button aria-pressed="false"><b>I–M</b><span>Does the detection logic match the intent?</span><strong>Fail</strong></button>
+            <div class="verdict" aria-live="polite" aria-atomic="true">
+              <div>Warning verdict<strong></strong></div>
+              <div>Rule check<strong></strong></div>
+              <p></p>
+            </div>
+          </div>
+          <p>TriGuard also looks for recurring errors in how the analyzer models the code. Together with the intent–mechanism check, these patterns help maintainers find rules to repair.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="band">
+      <div class="wrap split">
+        <h2>Results</h2>
+        <div>
+          <h3>OWASP Benchmark for Java</h3>
+          <p>Of the 1,946 warnings CodeQL raised, TriGuard removed all 531 false positives. It kept 1,398 of 1,415 true positives and missed 17. The paper reports these results with GPT-5 mini.</p>
+          <div class="chart" aria-hidden="true">
+            <div class="legend"><span>CodeQL</span><span>CodeQL with TriGuard</span></div>
+            <div><b>Precision</b><i style="--v:72.71%">72.71%</i><i style="--v:100%">100.00%</i></div>
+            <div><b>Recall</b><i style="--v:100%">100.00%</i><i style="--v:98.8%">98.80%</i></div>
+            <div><b>F1</b><i style="--v:84.2%">84.20%</i><i style="--v:99.4%">99.40%</i></div>
+          </div>
+          <details>
+            <summary>Compare all methods</summary>
+            <table aria-label="OWASP Benchmark, Table II of the paper">
+              <thead><tr><th>Method</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+              <tbody>
+                <tr><th>CodeQL</th><td>72.71%</td><td>100.00%</td><td>84.20%</td></tr>
+                <tr><th>LLM4SA</th><td>77.02%</td><td>98.80%</td><td>86.56%</td></tr>
+                <tr><th>RuleCtx</th><td>99.19%</td><td>78.30%</td><td>87.52%</td></tr>
+                <tr><th>LLift</th><td>82.51%</td><td>97.03%</td><td>89.18%</td></tr>
+                <tr><th>Heuristic-Only</th><td>76.07%</td><td>87.63%</td><td>81.44%</td></tr>
+                <tr><th>BugLens</th><td>97.67%</td><td>91.87%</td><td>94.68%</td></tr>
+                <tr><th>LLM4PFA</th><td>72.69%</td><td>99.86%</td><td>84.13%</td></tr>
+                <tr class="highlight"><th>TriGuard</th><td>100.00%</td><td>98.80%</td><td>99.40%</td></tr>
+              </tbody>
+            </table>
+          </details>
+          <h3>Warnings in open-source projects</h3>
+          <p>The study evaluated Infer and Cppcheck on 11 C/C++ projects and CodeQL on 10 Java projects. The retained warnings include both true and false positives.</p>
+          <table aria-label="Warnings before and after filtering">
+            <thead><tr><th>Analyzer</th><th>Raised</th><th>Retained</th><th>False positives<br>retained</th></tr></thead>
+            <tbody>
+              <tr><th>Infer</th><td>1,211</td><td>92</td><td>37</td></tr>
+              <tr><th>Cppcheck</th><td>259</td><td>50</td><td>31</td></tr>
+              <tr><th>CodeQL</th><td>646</td><td>381</td><td>39</td></tr>
+            </tbody>
+          </table>
+          <h3>What changed upstream?</h3>
+          <p>The authors reported <strong>13 rule defects</strong> across four analyzers. Maintainers merged nine fixes. The authors also reported <strong>13 vulnerabilities</strong>. Maintainers acknowledged nine and fixed seven. Three received CVE IDs.</p>
+          <p><a href="https://github.com/MarkLee131/TriGuard/blob/main/misc/findings.md">See the reports and fixes</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="artifact" class="band">
+      <div class="wrap split">
+        <h2>Artifact</h2>
+        <div>
+          <p>Run TriGuard with Python 3.10 or later, an LLM API key, project source code and an analyzer report. It accepts CodeQL SARIF, Infer JSON and Cppcheck XML.</p>
+          <div class="links">
+            <a href="https://github.com/MarkLee131/TriGuard#-quickstart">Quickstart</a>
+            <a href="https://github.com/MarkLee131/TriGuard/tree/main/baselines">Baselines</a>
+            <a href="https://github.com/MarkLee131/TriGuard/tree/main/misc/project_selection">Project versions</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="citation" class="band">
+      <div class="wrap split">
+        <h2>Citation</h2>
+        <div>
+          <div class="citation-head"><h3>ICSE 2027</h3><button hidden>Copy BibTeX</button></div>
+          <pre><code>@inproceedings{li2027triguard,
+  title     = {Triangulating {SAST} False Positives and Rule Defects through Semantic Consistency Checking},
+  author    = {Li, Kaixuan and Chen, Yixiang},
+  booktitle = {Proceedings of the 49th IEEE/ACM International Conference on Software Engineering (ICSE)},
+  year      = {2027},
+  note      = {To appear}
+}</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
