@@ -1,0 +1,103 @@
+<phase>Phase 2: Mechanism-Observation Consistency (Critical FP Detection)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{mechanism}
+
+<code_context>
+{code_context}
+</code_context>
+
+<task>
+Verify whether the unsafe condition Infer's MECHANISM predicts ACTUALLY HOLDS in this C/C++ code.
+
+Infer reasons by abstract interpretation (symbolic intervals in Inferbo; disjunctive abstract states in Pulse; bi-abductive specs). The mechanism's source/sink/barrier above describe where the unsafe value/condition originates, the unsafe operation, and the guard that would prune it. Abstract interpretation OVER-APPROXIMATES: it can keep an infeasible value/path that the concrete code rules out. M-O is INCONSISTENT (=> FALSE POSITIVE, Tool Abstraction Error) when the predicted unsafe condition cannot actually occur here.
+
+## RULE SCOPE GUARD (read first)
+
+**Guard A: Unknown rule -> FP.** If `<vulnerability_type>UnknownRule</vulnerability_type>` appears above, set `consistent=false` and stop. Do not guess the bug class from the file or surrounding code.
+
+**Guard B: Validate THIS bug class only.** Validate the specific Infer bug_type's condition (e.g. for BUFFER_OVERRUN, the index/size at THIS access; for INTEGER_OVERFLOW, THESE operands; for NULL_DEREFERENCE, THIS pointer at THIS deref). Other unrelated bugs in the code do NOT make this finding TP.
+
+## Bug-class-specific checks
+
+### BUFFER_OVERRUN_L1 / L2 / L3 / S2 (out-of-bounds read/write)
+Infer says the index/offset interval can exceed the buffer's [0, size).
+- Find the buffer's REAL size (declaration, sizeof, malloc size, struct field) and the index's REAL range (constants, loop bound, parameter).
+- Is there a bounds check (`if (i < n)`, `assert(i < size)`, loop guard `i < count`) between entry and the access that constrains the index within [0, size)? Inferbo may have dropped it.
+- TIER WEIGHTING: L1 = high-confidence (index/size ranges disjoint -> usually a real overrun). L2 = partial overlap (value-dependent; check the guard). L3 = wide overlap / WIDENED bound; S2 = SYMBOLIC/input-dependent. L3 and S2 are dominated by interval widening and are frequent FPs -- the "out-of-bounds" upper bound is often an infeasible artifact of loop widening or an unknown symbolic size. Demand concrete evidence the index can really reach out of bounds.
+- consistent=false (FP) when: a real bound (constant, loop guard, prior check, true buffer size) keeps the index in [0, size), or the over-large index is a pure widening artifact.
+
+### INTEGER_OVERFLOW_L1 / L2 (CWE-190)
+Infer says an arithmetic result can exceed the type's range.
+- Determine the REAL operand ranges (constants, sizeof, loop bounds, parameters) and the result type's width.
+- Can the operands actually reach values that overflow? L1 = high-confidence; L2 = partial-range (often a widened operand).
+- consistent=false (FP) when: operands are bounded so the result cannot overflow, or the overflow only exists for a widened/infeasible operand value.
+
+### INFERBO_ALLOC_MAY_BE_BIG / MAY_BE_NEGATIVE
+Infer says an allocation size can be huge / negative.
+- Trace the size expression; is it capped/checked, or is the extreme value an interval-widening artifact?
+- consistent=false (FP) when a check bounds the size, or the extreme is purely from widening.
+
+### NULL_DEREFERENCE / NULLPTR_DEREFERENCE (CWE-476)
+Infer says a pointer that can be null is dereferenced.
+- Where can the pointer be null (unchecked malloc/lookup, nullable param, explicit null)?
+- Is there a null check / early-return / assert / non-null-establishing callee between the origin and the deref?
+- consistent=false (FP) when: a guard guarantees non-null at the deref, or the origin cannot actually return null here.
+
+### PULSE_UNINITIALIZED_VALUE (CWE-457)
+- Is the variable/field written on EVERY path reaching the read (initializer, out-parameter, init callee Pulse did not model)?
+- consistent=false (FP) when a write dominates the read on all paths.
+
+### USE_AFTER_LIFETIME (CWE-825)
+- Does the access really outlive the pointee (returned/stored address of a local; use after free/scope-end)?
+- consistent=false (FP) when the value is copied (not aliased) before lifetime ends, or the pointee outlives the access.
+
+### DEAD_STORE (CWE-563)
+- Is the written value actually read later (through an alias, pointer, out-parameter, or macro the intraprocedural Liveness pass cannot see)?
+- consistent=false (FP) when a real later read makes the store live.
+
+### PULSE_UNNECESSARY_COPY* / PULSE_CONST_REFABLE (CWE-398, performance)
+- Is the copied value/parameter genuinely never modified after the copy, and is the source not needed?
+- consistent=false (FP) when the copy is later mutated, the source must be retained, or a temporary's lifetime must be extended.
+</task>
+
+<decision_rule>
+**consistent=true**: The unsafe condition Infer predicts genuinely holds in this code (real bug at this site given the actual constants/bounds/guards/lifetimes).
+
+**consistent=false** (FALSE POSITIVE -- Tool Abstraction Error): The predicted condition cannot actually occur here because the abstract domain over-approximated:
+- A real bounds/null/size check exists that Inferbo/Pulse dropped.
+- The dangerous index/size/operand value is an interval-WIDENING artifact (especially L3 / S2).
+- The buffer is larger, or the operands more constrained, than the analysis assumed.
+- The variable is initialized on all paths / the store is read / the object is still alive.
+
+Reason from the ACTUAL code (real sizes, constants, guards), not from the warning text. When evidence is genuinely insufficient to prove the condition is infeasible, treat L1 as likely real and L3/S2 with appropriate skepticism, and state what evidence is missing.
+</decision_rule>
+
+<analysis_steps>
+1. Identify the exact unsafe condition for this bug_type at this line (which index/size/pointer/operand/store/lifetime).
+2. Recover the real values/bounds/guards from the code (use tools: buffer size, loop bound, null check, operand constants).
+3. For Inferbo tiers, weigh L1 (strong) vs L3/S2 (widening-prone) but always check the concrete code.
+4. Decide consistent=true (condition really holds) or consistent=false (over-approximation -> FP).
+</analysis_steps>
+
+Provide result:
+<mo_result>
+  <mechanism_assumption>What unsafe condition is the mechanism asserting (which value/pointer/store and why)?</mechanism_assumption>
+  <evidence>
+    <actual_value>Real index/size/operand ranges, buffer size, or pointer-null origin found in the code.</actual_value>
+    <flow_exists>Can the unsafe condition actually be reached (path/value feasibility, tier confidence)?</flow_exists>
+    <mitigation_analysis>Bounds check / null guard / size cap / initialization / later read found that prunes it? Did the abstraction drop it?</mitigation_analysis>
+    <context_valid>Is the access/operation real and reachable at this site?</context_valid>
+  </evidence>
+
+  <consistent>true or false</consistent>
+  <blocking_factors>What invalidates the mechanism's assumption (the missed guard / widening artifact / true bound), or "none".</blocking_factors>
+  <reason>Brief explanation</reason>
+</mo_result>
+</output>

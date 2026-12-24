@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<results version="2">
+  <cppcheck version="2.21.1"/>
+  <errors>
+    <error id="nullPointer" severity="error" msg="Null pointer dereference: p" verbose="Null pointer dereference: p" cwe="476" file0="src/parser.c">
+      <location file="src/parser.c" line="42" column="10" info="Null pointer dereference"/>
+      <location file="src/parser.c" line="38" column="9" info="Assignment 'p=NULL', assigned value is 0"/>
+      <symbol>p</symbol>
+    </error>
+    <error id="arrayIndexOutOfBounds" severity="error" msg="Array 'buf[8]' accessed at index 8, which is out of bounds." verbose="Array 'buf[8]' accessed at index 8, which is out of bounds. The index may be wrong." cwe="788" inconclusive="true">
+      <location file="src/util.c" line="107" column="14" info="Array index out of bounds"/>
+      <symbol>buf</symbol>
+    </error>
+    <error id="checkersReport" severity="information" msg="Active checkers: 160/592" verbose="Active checkers: 160/592"/>
+    <error id="unusedVariable" severity="style" msg="Unused variable: tmp" verbose="Unused variable: tmp" cwe="563">
+      <location file="src/parser.c" line="42" column="7"/>
+      <symbol>tmp</symbol>
+    </error>
+  </errors>
+</results>

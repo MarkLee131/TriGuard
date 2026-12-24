@@ -1,0 +1,122 @@
+<phase>Phase 2: Mechanism-Observation Consistency (Critical FP Detection)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{mechanism}
+
+<code_context>
+{code_context}
+</code_context>
+
+<task>
+Verify if the rule's MECHANISM correctly matches the actual code behavior.
+
+The mechanism describes HOW the rule detects vulnerabilities (e.g., taint tracking, pattern matching, API usage detection). Your task is to check if the mechanism's assumptions hold true for this specific code.
+
+## Core Analysis Principles
+
+### Principle 1: Actual Value Analysis
+
+When analyzing values (algorithms, configurations, inputs):
+- **Static literals**: Analyze the literal value directly
+- **Configuration-loaded values**: Determine the ACTUAL runtime value
+  - If value comes from `getProperty(key, default)`, `getenv()`, config files, etc.
+  - The default/fallback is only used when config is missing
+  - Use tools to read the config source and find the actual value
+  - Analyze the ACTUAL runtime value, not the fallback
+
+### Principle 2: Vulnerability Type Awareness
+
+**CRITICAL: Different vulnerability types have different mitigation models.**
+
+**Type A - Data-flow vulnerabilities** (injection, XSS, path traversal):
+- Threat: Untrusted data reaches dangerous sink
+- Valid mitigation: Sanitization/encoding BETWEEN source and sink
+- Ask: Does sanitization prevent the specific threat at THIS sink?
+
+**Type B - API-usage vulnerabilities** (insecure randomness, weak hash/crypto):
+- Threat: The API/algorithm ITSELF is insecure
+- **Downstream usage CANNOT fix an insecure API**
+- The ONLY valid mitigation is using a secure API at the source
+- Examples:
+  - `java.util.Random` → predictable values regardless of how they're used
+  - `MD5/SHA1` → weak hash regardless of what you do with the output
+  - `DES` → weak encryption regardless of downstream processing
+- Session binding, access controls, or output encoding do NOT make insecure APIs secure
+
+**For API-usage vulnerabilities, ask:**
+1. Is the flagged API/algorithm actually insecure?
+2. Is it used in a security-sensitive context?
+3. Is a secure alternative used? (If not, it's a real vulnerability)
+
+### Principle 3: Guard/Sanitizer Sufficiency (presence != sufficiency)
+
+**A guard, validator, or sanitizer being PRESENT does NOT make the alert a false positive.** Detecting a check in the code is only the first step — you must prove the check is actually SUFFICIENT to stop the specific threat at this sink. Treat the flow as still vulnerable (consistent=true) UNLESS you can positively confirm ALL THREE of the following from the code:
+
+1. **Completeness** — the guard blocks every vector for this vulnerability class, not just the obvious one. Examples of guards that look protective but are INSUFFICIENT:
+   - SSRF filter that blocks only loopback/link-local but ALLOWS private/internal ranges (RFC1918 `10.`/`172.16-31.`/`192.168.`), or resolves the host once then reconnects (DNS-rebinding / TOCTOU), or follows HTTP redirects.
+   - Path/traversal guard that does a prefix or `startsWith` check but never canonicalizes (`toRealPath`/`normalize` + symlink resolution), or only strips `../` lexically.
+   - Input validator that checks length/format/type but not the dangerous content reaching the sink.
+2. **Trusted guard inputs** — the guard's own anchors, allowlists, or baselines must be trusted, NOT attacker-controlled. A containment check such as `isSub(root, path)` is ILLUSORY if `root` is itself built from attacker-supplied input (often in the same request) — the attacker simply moves the fence. Check where every operand of the guard comes from.
+3. **Coverage / dominance** — the guard executes on EVERY path that reaches this sink, before the sink, and constrains the EXACT tainted value that reaches it (not a sibling variable, not only some call sites).
+
+If you cannot positively establish all three, the guard is NOT a valid reason for FP -> consistent=true. When in doubt about a guard's sufficiency, prefer consistent=true (keeping a real bug for review is safer than discarding it).
+
+### Principle 4: Context Validity
+
+Verify the mechanism's context assumptions:
+- Is the flagged code path actually reachable?
+- Is the operation actually security-sensitive?
+- Are the mechanism's pattern matches semantically correct?
+
+</task>
+
+<decision_rule>
+**consistent=true**: Mechanism correctly identified a real issue
+- For data-flow: dangerous flow exists AND no effective sanitization
+- For API-usage: insecure API is used in security-sensitive context
+
+**consistent=false**: Mechanism made an incorrect assumption (FALSE POSITIVE)
+- Actual runtime value is secure (not the static default)
+- For data-flow: sanitization that is SUFFICIENT (complete, trusted-inputs, dominating per Principle 3) prevents the specific threat
+- For API-usage: a secure API/algorithm is actually used (not the insecure one)
+- Code path is unreachable or context is not security-sensitive
+- Pattern match is syntactic but not semantic
+
+**NOT a valid reason for FP:**
+- For API-usage vulnerabilities: downstream checks, session binding, access controls
+  (these don't make an insecure API produce secure values)
+- A guard/sanitizer/validator that merely EXISTS but whose completeness, trusted-inputs, or
+  coverage you could not positively verify (Principle 3) — presence is not sufficiency
+</decision_rule>
+
+<analysis_steps>
+1. Understand what the MECHANISM is detecting (from the mechanism description above)
+2. Check if the mechanism's assumptions hold:
+   - For value-based detection: What is the ACTUAL value used at runtime?
+   - For flow-based detection: Does the dangerous flow actually exist?
+   - For pattern-based detection: Is the pattern semantically meaningful?
+3. Check for effective mitigation that invalidates the mechanism's conclusion
+4. Determine if consistent=true (real issue) or consistent=false (FP)
+</analysis_steps>
+
+Provide result:
+<mo_result>
+  <mechanism_assumption>What is the mechanism trying to detect?</mechanism_assumption>
+  <evidence>
+    <actual_value>For value-based: what is the ACTUAL runtime value? (check config if needed)</actual_value>
+    <flow_exists>For flow-based: does the dangerous flow exist?</flow_exists>
+    <mitigation_analysis>Is there mitigation? Does it prevent THIS specific threat?</mitigation_analysis>
+    <guard_sufficiency>If a guard/sanitizer is present: is it COMPLETE (blocks all vectors), are its own inputs/anchors TRUSTED (not attacker-controlled), and does it DOMINATE every path to this sink? If any is unverified, the guard does not establish FP.</guard_sufficiency>
+    <context_valid>Is the context security-sensitive and reachable?</context_valid>
+  </evidence>
+
+  <consistent>true or false</consistent>
+  <blocking_factors>What invalidates the mechanism's assumption? (or "none")</blocking_factors>
+  <reason>Brief explanation</reason>
+</mo_result>

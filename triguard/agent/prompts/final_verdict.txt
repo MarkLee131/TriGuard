@@ -1,0 +1,60 @@
+<phase>Final Verdict</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+</alert>
+
+<phase_results>
+{im_result}
+
+{mo_result}
+
+{io_result}
+</phase_results>
+
+<decision_logic>
+The verdict is determined by M-O and I-O consistency checks:
+
+1. M-O INCONSISTENT → FALSE POSITIVE (Tool Abstraction Error)
+   - The mechanism's assumptions do not hold in the actual code
+   - Examples: unreachable path, sanitizer present, safe API used
+
+2. I-O INCONSISTENT → FALSE POSITIVE (Scenario Mismatch)
+   - The vulnerability is not meaningful in this context
+   - Examples: test code, trusted input, framework protection
+
+3. M-O CONSISTENT + I-O CONSISTENT → TRUE POSITIVE
+   - Mechanism evidence holds AND vulnerability is exploitable
+
+Note: I-M consistency does NOT determine TP/FP directly.
+- I-M is for CLASSIFICATION of the root cause
+- If FP due to M-O: mechanism approximation missed code semantics
+- If FP due to I-O: rule intent doesn't match this scenario
+</decision_logic>
+
+<task>
+Based on the phase results above, provide the final verdict.
+</task>
+
+Provide final result:
+<analysis_result>
+  <verdict>TP or FP</verdict>
+  <confidence>high/medium/low</confidence>
+  <explanation>brief summary of why this is TP or FP</explanation>
+
+  <consistency_summary>
+    <im_consistent>true/false</im_consistent>
+    <mo_consistent>true/false</mo_consistent>
+    <io_consistent>true/false</io_consistent>
+  </consistency_summary>
+
+  <failure_type>M-O or I-O or null (if TP)</failure_type>
+  <failure_reason>detailed reason if FP, explaining what the tool missed</failure_reason>
+
+  <evidence_summary>
+    <key_finding>the most important finding that determines the verdict</key_finding>
+    <blocking_factor>what prevents exploitation (if FP)</blocking_factor>
+  </evidence_summary>
+</analysis_result>

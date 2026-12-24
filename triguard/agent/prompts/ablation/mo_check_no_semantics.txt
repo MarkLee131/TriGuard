@@ -1,0 +1,74 @@
+<phase>Phase 1: Code Pattern Analysis (No Rule Semantics Mode)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+<code_context>
+{code_context}
+</code_context>
+
+<task>
+**ABLATION MODE: You do NOT have access to rule documentation (Intent/Mechanism).**
+
+Analyze the code to determine if a real vulnerability exists. You must:
+1. Infer the vulnerability type from rule_id and alert message
+2. Analyze if the vulnerable pattern actually exists in the code
+3. Check for mitigations that would make this a false positive
+
+## Step 1: Infer Vulnerability Type
+
+Based on rule_id patterns:
+- "sql-injection", "SqlInjection" → SQL Injection
+- "xss", "ReflectedXss" → Cross-Site Scripting
+- "path-injection", "TaintedPath" → Path Traversal
+- "command-injection", "ExecTainted" → Command Injection
+- "insecure-randomness", "InsecureRandomness" → Weak Random
+- "weak-cryptographic-algorithm" → Weak Crypto/Hash
+
+## Step 2: Analyze Code Pattern
+
+**For Data-flow vulnerabilities (injection, XSS, path traversal):**
+- Is there untrusted input (request params, user data)?
+- Does it flow to a dangerous sink (SQL query, exec, file path)?
+- Is there sanitization/encoding between source and sink?
+
+**For API-usage vulnerabilities (weak random, weak hash):**
+- Is an insecure API actually used? (java.util.Random, MD5, DES)
+- Is it used in a security-sensitive context?
+- Note: Downstream usage cannot fix an insecure API
+
+## Step 3: Check for False Positive Indicators
+
+- Effective sanitization (parameterized queries, encoding, escaping)
+- Constant/trusted data source
+- Secure API used instead of insecure one
+- Unreachable code path
+</task>
+
+<decision_rule>
+**consistent=true**: Vulnerable pattern exists in the code
+**consistent=false**: FALSE POSITIVE - code is safe
+</decision_rule>
+
+Use tools if needed:
+- `analyze_return_value`: To check if a method returns constant/safe value
+- `evaluate_condition`: To check if conditional branches are reachable
+
+Provide result:
+<mo_result>
+  <inferred_vuln_type>What vulnerability type did you infer from rule_id?</inferred_vuln_type>
+  <evidence>
+    <source_identified>What is the data source? Is it untrusted?</source_identified>
+    <sink_identified>What is the sink? Is it dangerous?</sink_identified>
+    <flow_exists>Does dangerous data flow exist?</flow_exists>
+    <mitigation_present>Is there effective mitigation?</mitigation_present>
+  </evidence>
+
+  <consistent>true or false</consistent>
+  <blocking_factors>What makes this safe? (or "none")</blocking_factors>
+  <reason>Brief explanation</reason>
+</mo_result>

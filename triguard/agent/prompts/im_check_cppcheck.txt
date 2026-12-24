@@ -1,0 +1,42 @@
+<phase>Phase 1: Intent-Mechanism Consistency (Checker Design Analysis)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{intent}
+
+{mechanism}
+
+<task>
+Analyze whether the Cppcheck checker's detection MECHANISM faithfully operationalizes its stated INTENT, at the CHECKER DESIGN level.
+
+This is NOT about whether this specific warning is a false positive (that is M-O / I-O). This is a code-INDEPENDENT property of the checker: it is the same for every warning this Cppcheck id raises. It does NOT decide this warning; it feeds the rule-defect set G.
+
+Check these aspects:
+1. Coverage Match: Does the mechanism (AST pattern plus ValueFlow values) detect what the intent claims?
+   - Out-of-bounds ids use ValueFlow index and container/array sizes; null-pointer ids use ValueFlow null values; uninitialized ids track uninitialized state; leak and lifetime ids track allocation/ownership and object lifetimes. Does the source/sink/barrier align with the bug class?
+
+2. Approximation Type (the key question for Cppcheck):
+   - Over-approximation: the mechanism flags more than the intent's true bug set (may cause FPs). ValueFlow "possible" values inferred from conditions (ids ending in `Cond`, `nullPointerRedundantCheck`) assume the condition is meaningful for the earlier/later access; functions without a library configuration are treated as opaque (unknown noreturn, allocation, initialization, ownership transfer); `inconclusive` checks are designed to over-approximate. Checks driven by a KNOWN value are tighter.
+   - Under-approximation: the mechanism misses real instances of the intent (may cause FNs), e.g. values that flow through calls beyond the CTU boundary.
+   - Exact match: mechanism precisely implements intent.
+
+3. Known Limitations:
+   - Possible values propagated from conditions to accesses they do not actually guard.
+   - Opaque callees: unknown noreturn functions, allocators, initializers, and ownership-taking functions.
+   - Mostly intraprocedural reasoning; CTU checks follow values across a limited call depth (configurable, `--max-ctu-depth`).
+   - Per-configuration analysis that can see #ifdef combinations or macro expansions the build never uses.
+</task>
+
+Provide result:
+<im_result>
+  <consistent>true or false</consistent>
+  <approximation_type>over|under|exact</approximation_type>
+  <design_issues>any checker design issues identified (e.g. possible-value over-approximation in Cond checks; opaque unconfigured callees; inconclusive mode)</design_issues>
+  <reason>explanation of mechanism vs intent alignment at the checker level</reason>
+</im_result>
+</output>

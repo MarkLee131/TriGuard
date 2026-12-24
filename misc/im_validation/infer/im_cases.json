@@ -1,0 +1,61 @@
+{
+ "tool": "infer",
+ "cases": [
+  {
+   "rule_id": "BUFFER_OVERRUN_L1",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "let buffer_overrun_l1 =\n  register ~category:NoCategory ~id:\"BUFFER_OVERRUN_L1\" Error BufferOverrunChecker\n    ~user_documentation:[%blob \"./documentation/issues/BUFFER_OVERRUN.md\"]\n\nThis is reported when outside of buffer bound is accessed.  It can corrupt memory and may introduce\nsecurity issues in C/C++.\n\nFor example, `int a[3]; a[5] = 42;` generates a `BUFFER_OVERRUN_L1` on `a[5] = 42;`.\n\nBuffer overrun reports fall into several \"buckets\" corresponding to the expected precision of the\nreport.  The higher the number, the more likely it is to be a false positive.\n\n*   `L1`: The most faithful report, when it *must* be unsafe.  For example, array size: `[3,3]`,\n    offset: `[5,5]`.\n\n*   `L2`: Less faithful report than `L1`, when it *may* be unsafe.  For example, array size:`[3,3]`,\n    offset: `[0,5]`.  Note that the offset may be a safe value in the real execution, i.e. safe when\n    0, 1, or 2; unsafe when 3, 4, or 5.\n\n*   `L5`: The least faithful report, when there is an interval top.  For example, array size:\n    `[3,3]`, offset: `[-oo,+oo]`.\n\n*   `L4`: More faithful report than `L5`, when there is an infinity value.  For example, array size:\n    `[3,3]`, offset: `[0, +oo]`.\n\n*   `L3`: The reports that are not included in the above cases.\n\n*   `S2`: An array access is unsafe by symbolic values.  For example, array size: `[n,n]`, offset\n    `[n,+oo]`.\n\n*   `U5`: An array access is unsafe by unknown values, which are usually from unknown function\n    calls.\n",
+   "mechanism": "let check : t -> checked_condition =\n fun c ->\n  (* idx = [il, iu], size = [sl, su],\n     For arrays : we want to check that 0 <= idx < size\n     For adding into collections : we want to check that 0 <= idx <= size *)\n  let real_idx = ItvPure.plus c.offset c.idx in\n  let size =\n    let size_nonneg = ItvPure.make_non_negative c.size in\n    if c.last_included then ItvPure.succ size_nonneg else size_nonneg\n  in\n  (* if sl < 0, use sl' = 0 *)\n  let not_overrun = ItvPure.lt_sem real_idx size in\n  let not_underrun = ItvPure.le_sem ItvPure.zero real_idx in\n  (* il >= 0 and iu < sl, definitely not an error *)\n  if Boolean.is_true not_overrun && Boolean.is_true not_underrun then\n    {report_issue_type= NotIssue; propagate= false} (* iu < 0 or il >= su, definitely an error *)\n  else if Boolean.is_false not_overrun || Boolean.is_false not_underrun then\n    {report_issue_type= Issue IssueType.buffer_overrun_l1; propagate= false}\n    (* su <= iu < +oo, most probably an error *)\n  else if\n    Bound.is_not_infty (ItvPure.ub real_idx) && Bound.le (ItvPure.ub size) (ItvPure.ub real_idx)\n  then {report_issue_type= Issue IssueType.buffer_overrun_l2; propagate= false}\n    (* symbolic il >= sl, probably an error *)\n  else if\n    Bound.is_symbolic (ItvPure.lb real_idx) && Bound.le (ItvPure.lb size) (ItvPure.lb real_idx)\n  then {report_issue_type= Issue IssueType.buffer_overrun_s2; propagate= true}\n  else\n    (* other symbolic bounds are probably too noisy *)\n    let is_symbolic =\n      ItvPure.is_symbolic c.offset || ItvPure.is_symbolic c.idx || ItvPure.is_symbolic size\n    in\n    let report_issue_type =\n      if Config.bo_debug <= 3 && is_symbolic then SymbolicIssue\n      else if filter1 ~real_idx c then Issue IssueType.buffer_overrun_l5\n      else if filter2 ~real_idx c then Issue IssueType.buffer_overrun_l4\n      else Issue IssueType.buffer_overrun_l3\n    in\n    {report_issue_type; propagate= is_symbolic}\n",
+   "provenance": {
+    "commit": "15b44cc346f79e441a99416a0b1cc9bfd23bf1c2",
+    "parent": "",
+    "doc_path": "infer/src/base/IssueType.ml",
+    "impl_path": "infer/src/bufferoverrun/bufferOverrunProofObligations.ml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "STATIC_INITIALIZATION_ORDER_FIASCO",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "let static_initialization_order_fiasco =\n  register ~category:MemoryError ~id:\"STATIC_INITIALIZATION_ORDER_FIASCO\" Error SIOF\n    ~user_documentation:[%blob \"./documentation/issues/STATIC_INITIALIZATION_ORDER_FIASCO.md\"]\n\nThis error is reported in C++. It fires when the initialization of a static\nvariable `A`, accesses a static variable `B` from another translation unit\n(usually another `.cpp` file). There are no guarantees whether `B` has been\nalready initialized or not at that point.\n\nFor more technical definition and techniques to avoid/remediate, see the\n[FAQ](https://isocpp.org/wiki/faq/ctors#static-init-order).\n",
+   "mechanism": "let report_siof {InterproceduralAnalysis.proc_desc; err_log; analyze_dependency; _} trace gname loc\n    =\n  let trace_of_pname pname =\n    match analyze_dependency pname with\n    | Ok (NonBottom summary, _) ->\n        summary\n    | _ ->\n        SiofTrace.bottom\n  in\n  let report_one_path ((_, path) as trace) =\n    let description =\n      match path with\n      | [] ->\n          assert false\n      | (final_sink, _) :: _ ->\n          F.asprintf\n            \"Initializer of %s accesses global variable from a different translation unit: %a\" gname\n            GlobalVar.pp (SiofTrace.Sink.kind final_sink)\n    in\n    let ltr = SiofTrace.trace_of_error loc gname trace in\n    Reporting.log_issue proc_desc err_log ~loc ~ltr SIOF\n      IssueType.static_initialization_order_fiasco description\n  in\n  let reportable_paths = SiofTrace.get_reportable_sink_paths trace ~trace_of_pname in\n  (* FIXME(T54950303) replace use of filtering with deduplicate *)\n  if Config.filtering then List.hd reportable_paths |> Option.iter ~f:report_one_path\n  else List.iter ~f:report_one_path reportable_paths\n",
+   "provenance": {
+    "commit": "15b44cc346f79e441a99416a0b1cc9bfd23bf1c2",
+    "parent": "",
+    "doc_path": "infer/src/base/IssueType.ml",
+    "impl_path": "infer/src/checkers/Siof.ml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "INFERBO_ALLOC_IS_BIG",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "let inferbo_alloc_is_big =\n  register ~category:NoCategory ~id:\"INFERBO_ALLOC_IS_BIG\" Error BufferOverrunChecker\n    ~user_documentation:\n      \"`malloc` is passed a large constant value (>=10^6). For example, `int n = 1000000; \\\n       malloc(n);` generates `INFERBO_ALLOC_IS_BIG` on `malloc(n)`.\\n\\n\\\n       Action: Fix the size argument or make sure it is really needed.\"\n",
+   "mechanism": "let check {length; can_be_zero} =\n  match ItvPure.xcompare ~lhs:length ~rhs:ItvPure.zero with\n  | `Equal | `RightSubsumesLeft ->\n      if can_be_zero then {report_issue_type= NotIssue; propagate= false}\n      else {report_issue_type= Issue IssueType.inferbo_alloc_is_zero; propagate= false}\n  | `LeftSmallerThanRight ->\n      {report_issue_type= Issue IssueType.inferbo_alloc_is_negative; propagate= false}\n  | _ -> (\n      let is_symbolic = ItvPure.is_symbolic length in\n      match ItvPure.xcompare ~lhs:length ~rhs:ItvPure.mone with\n      | `Equal | `LeftSmallerThanRight | `RightSubsumesLeft ->\n          {report_issue_type= Issue IssueType.inferbo_alloc_is_negative; propagate= false}\n      | `LeftSubsumesRight when Bound.is_not_infty (ItvPure.lb length) ->\n          { report_issue_type= Issue IssueType.inferbo_alloc_may_be_negative\n          ; propagate= is_symbolic }\n      | cmp_mone -> (\n        match ItvPure.xcompare ~lhs:length ~rhs:itv_big with\n        | `Equal | `RightSmallerThanLeft | `RightSubsumesLeft ->\n            {report_issue_type= Issue IssueType.inferbo_alloc_is_big; propagate= false}\n        | `LeftSubsumesRight when Bound.is_not_infty (ItvPure.ub length) ->\n            {report_issue_type= Issue IssueType.inferbo_alloc_may_be_big; propagate= is_symbolic}\n        | cmp_big ->\n            let propagate =\n              match (cmp_mone, cmp_big) with\n              | (`NotComparable | `LeftSubsumesRight), _ | _, (`NotComparable | `LeftSubsumesRight)\n                ->\n                  is_symbolic\n              | _ ->\n                  false\n            in\n            if propagate then {report_issue_type= SymbolicIssue; propagate}\n            else {report_issue_type= NotIssue; propagate} ) )\n",
+   "provenance": {
+    "commit": "15b44cc346f79e441a99416a0b1cc9bfd23bf1c2",
+    "parent": "",
+    "doc_path": "infer/src/base/IssueType.ml",
+    "impl_path": "infer/src/bufferoverrun/bufferOverrunProofObligations.ml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "INTEGER_OVERFLOW_L1",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "let integer_overflow_l1 =\n  register ~category:NoCategory ~id:\"INTEGER_OVERFLOW_L1\" Error BufferOverrunChecker\n    ~user_documentation:[%blob \"./documentation/issues/INTEGER_OVERFLOW.md\"]\n\nThis is reported when integer overflow occurred by integer operations such as addition, subtraction,\nand multiplication. For example, `int n = INT_MAX; int m = n + 3;` generates a INTEGER_OVERFLOW_L1\non `n + 3`.\n\nInteger overflows reports fall into several \"buckets\" corresponding to the expected precision of the\nreport. The higher the number, the more likely it is to be a false positive.\n\n*   `L1`: The most faithful report, when it *must* be unsafe.  For example,\n    `[2147483647,2147483647] + [1,1]` in 32-bit signed integer type.\n\n*   `L2`: Less faithful report than `L1`, when it *may* be unsafe.  For example,\n    `[2147483647,2147483647] + [0,1]` in 32-bit signed integer type.  Note that the integer of RHS\n    can be 0, which is safe.\n\n*   `L5`: The reports that are not included in the above cases.\n\n*   `U5`: A binary integer operation is unsafe by unknown values, which are usually from unknown\n    function calls.\n",
+   "mechanism": "let check ({binop; typ; integer_widths; lhs; rhs} as c) (trace : ConditionTrace.t) =\n  if is_mult_one binop lhs rhs || is_deliberate_integer_overflow c trace then\n    {report_issue_type= NotIssue; propagate= false}\n  else\n    let v =\n      match binop with\n      | Plus ->\n          ItvPure.plus lhs rhs\n      | Minus ->\n          ItvPure.minus lhs rhs\n      | Mult ->\n          ItvPure.mult lhs rhs\n    in\n    let v_lb, v_ub = (ItvPure.lb v, ItvPure.ub v) in\n    let typ_lb, typ_ub =\n      let lb, ub = IntegerWidths.range_of_ikind integer_widths typ in\n      (Bound.of_big_int lb, Bound.of_big_int ub)\n    in\n    let check_underflow, check_overflow = should_check c in\n    if\n      (* typ_lb <= v_lb and v_ub <= typ_ub, not an error *)\n      ((not check_underflow) || Bound.le typ_lb v_lb)\n      && ((not check_overflow) || Bound.le v_ub typ_ub)\n    then {report_issue_type= NotIssue; propagate= false}\n    else if\n      (* v_ub < typ_lb or typ_ub < v_lb, definitely an error *)\n      (check_underflow && Bound.lt v_ub typ_lb) || (check_overflow && Bound.lt typ_ub v_lb)\n    then {report_issue_type= Issue IssueType.integer_overflow_l1; propagate= false}\n    else if\n      (* -oo != v_lb < typ_lb or typ_ub < v_ub != +oo, probably an error *)\n      (check_underflow && Bound.lt v_lb typ_lb && Bound.is_not_infty v_lb)\n      || (check_overflow && Bound.lt typ_ub v_ub && Bound.is_not_infty v_ub)\n    then {report_issue_type= Issue IssueType.integer_overflow_l2; propagate= false}\n    else\n      let is_symbolic = ItvPure.is_symbolic v in\n      let report_issue_type =\n        if Config.bo_debug <= 3 && is_symbolic then SymbolicIssue\n        else Issue IssueType.integer_overflow_l5\n      in\n      {report_issue_type; propagate= is_symbolic}\n",
+   "provenance": {
+    "commit": "15b44cc346f79e441a99416a0b1cc9bfd23bf1c2",
+    "parent": "",
+    "doc_path": "infer/src/base/IssueType.ml",
+    "impl_path": "infer/src/bufferoverrun/bufferOverrunProofObligations.ml",
+    "fix_url": ""
+   }
+  }
+ ]
+}

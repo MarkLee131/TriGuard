@@ -1,0 +1,201 @@
+{
+ "tool": "codeql",
+ "cases": [
+  {
+   "rule_id": "java/weak-cryptographic-algorithm [pre PR#17869]",
+   "expected": "inconsistent",
+   "kind": "defect",
+   "intent": "CWE-327: detect use of a broken/risky ENCRYPTION algorithm on sensitive data.",
+   "mechanism": "getInsecureAlgorithmRegex() is built from getAnInsecureAlgorithmName() OR getAnInsecureHashAlgorithmName(), where getAnInsecureHashAlgorithmName()={'SHA1','MD5'}. So the broken-ENCRYPTION query matches the hash literals 'MD5' and 'SHA1' as if they were encryption algorithms.",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "",
+    "impl_path": "",
+    "fix_url": "https://github.com/github/codeql/pull/17869"
+   }
+  },
+  {
+   "rule_id": "java/potentially-weak-cryptographic-algorithm [pre PR#18084/#18087]",
+   "expected": "inconsistent",
+   "kind": "defect",
+   "intent": "CWE-327: flag only potentially-weak hash/cipher algorithms; secure modern algorithms must NOT be flagged.",
+   "mechanism": "An algorithm is 'weak' iff it does NOT match the secure allowlist getASecureAlgorithmName() = ['RSA','SHA-?256','SHA-?512','CCM','GCM','AES(...)','Blowfish','ECIES']. The allowlist contains SHA-256 and SHA-512 but is MISSING SHA-384 and the SHA3 family, so uses of SHA-384/SHA3 fail the allowlist and are reported as potentially weak.",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "",
+    "impl_path": "",
+    "fix_url": "https://github.com/github/codeql/pull/18084"
+   }
+  },
+  {
+   "rule_id": "java/weak-cryptographic-algorithm [pre PR#16482, RSA/ECB]",
+   "expected": "inconsistent",
+   "kind": "defect",
+   "intent": "CWE-327: detect the insecure ECB block-cipher MODE of operation (identical plaintext blocks -> identical ciphertext).",
+   "mechanism": "InsecureAlgoLiteral flags any short string literal matching getInsecureAlgorithmRegex() (which contains the substring 'ECB'), with no guard excluding secure transformations. So 'RSA/ECB/PKCS1Padding' and 'RSA/ECB/OAEPWithSHA-1AndMGF1Padding' match on the 'ECB' substring and are reported, even though ECB-mode weakness does not apply to RSA asymmetric encryption.",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "",
+    "impl_path": "",
+    "fix_url": "https://github.com/github/codeql/pull/16482"
+   }
+  },
+  {
+   "rule_id": "java/tainted-permissions-check [pre PR#16772]",
+   "expected": "inconsistent",
+   "kind": "defect",
+   "intent": "CWE-807/CWE-290: detect a permissions/authentication decision that depends on UNTRUSTED, remote attacker-controlled input.",
+   "mechanism": "isSource(node) := node instanceof UserInput. The Java library class UserInput subsumes BOTH remote sources AND local sources (local files, command-line args, environment variables, database), so local (non-attacker-controlled) inputs are treated as taint sources.",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "",
+    "impl_path": "",
+    "fix_url": "https://github.com/github/codeql/pull/16772"
+   }
+  },
+  {
+   "rule_id": "java/stack-trace-exposure [pre PR#17075]",
+   "expected": "inconsistent",
+   "kind": "defect",
+   "intent": "CWE-209: detect exposure of a STACK TRACE to a remote user (leaking internal structure, file names, SQL).",
+   "mechanism": "The query's where-clause has three sink disjuncts: printsStackExternally(...) OR stringifiedStackFlowsExternally(...) OR getMessageFlowsExternally(...). The third (calls to Throwable.getMessage() flowing to an output sink) is exposure of an exception MESSAGE, a distinct threat from stack-trace exposure, conflated into the same query.",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "",
+    "impl_path": "",
+    "fix_url": "https://github.com/github/codeql/pull/17075"
+   }
+  },
+  {
+   "rule_id": "java/sql-injection",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/sql-injection</rule_id>\n<vulnerability_type>SQL Injection</vulnerability_type>\n<cwe_ids>CWE-089, CWE-564</cwe_ids>\n\n<description>Building a SQL or Java Persistence query from user-controlled sources is vulnerable to insertion of malicious code by the user.</description>\n\n<cwe_info>\n<name>Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')</name>\n\n<what_is_vulnerability>The product constructs all or part of an SQL command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended SQL command when it is sent to a downstream component. Without sufficient removal or quoting of SQL syntax in user-controllable inputs, the generated SQL query can cause those inputs to be interpreted as SQL instead of ordinary user data.</what_is_vulnerability>\n\n<consequences>::SCOPE:Confidentiality:SCOPE:Integrity:SCOPE:Availability:IMPACT:Execute Unauthorized Code or Commands:NOTE:Adversaries could execute system commands, typically by changing the SQL statement to redirect output to a file that can then be executed.::SCOPE:Confidentiality:IMPACT:Read Application Data:NOTE:Since SQL databases generally hold sensitive data, loss of confidentiality is a frequent problem with SQL injection vulnerabilities.::SCOPE:Authentication:IMPACT:Gain Privileges or Assume Identity:IMPACT:Bypass Protection Mechanism:NOTE:If poor SQL commands are used to check user names and passwords or perform other kinds of authentication, it may be possible to connect to the product as another user with no previous knowledge of the password.::SCOPE:Access Control:IMPACT:Bypass Protection Mechanism:NOTE:If authorization information is held in a SQL database, it may be possible to change this information through the successful exploitation of a SQL injection vulnerability.::SCOPE:Integrity:IMPACT:Modify Application Data:NOTE:Just as it may be possible to read sensitive information, it is also possible to modify or even delete this information with a SQL injection attack.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>Usually, it is better to use a SQL prepared statement than to build a complete SQL query with string concatenation. A prepared statement can include a wildcard, written as a question mark (?), for each part of the SQL query that is expected to be filled in by a different value each time it is run. When the query is later executed, a value must be supplied for each wildcard in the query.\n\nIn the Java Persistence Query Language, it is better to use queries with parameters than to build a complete </recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/sql-injection</rule_id>\n<analysis_type>taint</analysis_type>\n<precision>high</precision>\n<severity>error</severity>\n\n<taint_tracking_config>\n\n<source>src instanceof ActiveThreatModelSource</source>\n\n<sink>sink instanceof QueryInjectionSink</sink>\n\n<barrier>node instanceof SimpleTypeSanitizer</barrier>\n\n<additional_flow_step>any(AdditionalQueryInjectionTaintStep s).step(node1, node2)</additional_flow_step>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name Query built from user-controlled sources\n * @description Building a SQL or Java Persistence query from user-controlled sources is vulnerable to insertion of\n *              malicious code by the user.\n * @kind path-problem\n * @problem.severity error\n * @security-severity 8.8\n * @precision high\n * @id java/sql-injection\n * @tags security\n *       external/cwe/cwe-089\n *       external/cwe/cwe-564\n */\n\nimport java\nimport semmle.code.java.dataflow.FlowSources\nimport semmle.code.java.security.SqlInjectionQuery\nimport QueryInjectionFlow::PathGraph\n\nfrom\n  QueryInjectionSink query, QueryInjectionFlow::PathNode source, QueryInjectionFlow::PathNode sink\nwhere queryIsTaintedBy(query, source, sink)\nselect query, source, sink, \"This query depends on a $@.\", source.getNode(), \"user-provided value\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-089/SqlTainted.md",
+    "impl_path": "Security/CWE/CWE-089/SqlTainted.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/command-line-injection",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/command-line-injection</rule_id>\n<vulnerability_type>Command Injection</vulnerability_type>\n<cwe_ids>CWE-078, CWE-088</cwe_ids>\n\n<description>Using externally controlled strings in a command line is vulnerable to malicious changes in the strings.</description>\n\n<cwe_info>\n<name>Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')</name>\n\n<what_is_vulnerability>The product constructs all or part of an OS command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended OS command when it is sent to a downstream component.</what_is_vulnerability>\n\n<consequences>::SCOPE:Confidentiality:SCOPE:Integrity:SCOPE:Availability:SCOPE:Non-Repudiation:IMPACT:Execute Unauthorized Code or Commands:IMPACT:DoS: Crash, Exit, or Restart:IMPACT:Read Files or Directories:IMPACT:Modify Files or Directories:IMPACT:Read Application Data:IMPACT:Modify Application Data:IMPACT:Hide Activities:NOTE:Attackers could execute unauthorized operating system commands, which could then be used to disable the product, or read and modify data for which the attacker does not have permissions to access directly. Since the targeted application is directly executing the commands instead of the attacker, any malicious activities may appear to come from the application or the application's owner.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>If possible, use hard-coded string literals to specify the command to run or library to load. Instead of passing the user input directly to the process or library function, examine the user input and then choose among hard-coded string literals.\n\nIf the applicable libraries or commands cannot be determined at compile time, then add code to verify that the user input string is safe before using it.</recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/command-line-injection</rule_id>\n<analysis_type>taint</analysis_type>\n<precision>high</precision>\n<severity>error</severity>\n\n<taint_tracking_config>\n\n<source>src instanceof ActiveThreatModelSource</source>\n\n<sink>sink instanceof CommandInjectionSink</sink>\n\n<barrier>node instanceof CommandInjectionSanitizer</barrier>\n\n<additional_flow_step>any(CommandInjectionAdditionalTaintStep s).step(n1, n2)</additional_flow_step>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name Uncontrolled command line\n * @description Using externally controlled strings in a command line is vulnerable to malicious\n *              changes in the strings.\n * @kind path-problem\n * @problem.severity error\n * @security-severity 9.8\n * @precision high\n * @id java/command-line-injection\n * @tags security\n *       external/cwe/cwe-078\n *       external/cwe/cwe-088\n */\n\nimport java\nimport semmle.code.java.security.CommandLineQuery\nimport InputToArgumentToExecFlow::PathGraph\n\nfrom\n  InputToArgumentToExecFlow::PathNode source, InputToArgumentToExecFlow::PathNode sink, Expr execArg\nwhere execIsTainted(source, sink, execArg)\nselect execArg, source, sink, \"This command line depends on a $@.\", source.getNode(),\n  \"user-provided value\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-078/ExecTainted.md",
+    "impl_path": "Security/CWE/CWE-078/ExecTainted.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/ssrf",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/ssrf</rule_id>\n<vulnerability_type>SSRF</vulnerability_type>\n<cwe_ids>CWE-918</cwe_ids>\n\n<description>Making web requests based on unvalidated user-input may cause the server to communicate with malicious servers.</description>\n\n<cwe_info>\n<name>Server-Side Request Forgery (SSRF)</name>\n\n<what_is_vulnerability>The web server receives a URL or similar request from an upstream component and retrieves the contents of this URL, but it does not sufficiently ensure that the request is being sent to the expected destination.</what_is_vulnerability>\n\n<consequences>::SCOPE:Confidentiality:IMPACT:Read Application Data::SCOPE:Integrity:IMPACT:Execute Unauthorized Code or Commands::SCOPE:Access Control:IMPACT:Bypass Protection Mechanism:NOTE:By providing URLs to unexpected hosts or ports, attackers can make it appear that the server is sending the request, possibly bypassing access controls such as firewalls that prevent the attackers from accessing the URLs directly. The server can be used as a proxy to conduct port scanning of hosts in internal networks, use other URLs such as that can access documents on the system (using file://), or use other protocols such as gopher:// or tftp://, which may provide greater control over the contents of requests.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>To guard against SSRF attacks, you should avoid putting user-provided input directly into a request URL. Instead, maintain a list of authorized URLs on the server; then choose from that list based on the input provided. Alternatively, ensure requests constructed from user input are limited to a particular host or more restrictive URL prefix.</recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/ssrf</rule_id>\n<analysis_type>taint</analysis_type>\n<precision>high</precision>\n<severity>error</severity>\n\n<taint_tracking_config>\n\n<source>source instanceof ActiveThreatModelSource and\n    // Exclude results of remote HTTP requests: fetching something else based on that result\n    // is no worse than following a redirect returned by the remote server, and typically\n    // we're requesting a resource via https which we trust to only send us to safe URLs.\n    not source.asExpr().(MethodCall).getCallee() instanceof UrlConnectionGetInputStreamMethod</source>\n\n<sink>sink instanceof RequestForgerySink</sink>\n\n<barrier>node instanceof RequestForgerySanitizer</barrier>\n\n<additional_flow_step>any(RequestForgeryAdditionalTaintStep r).propagatesTaint(pred, succ)</additional_flow_step>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name Server-side request forgery\n * @description Making web requests based on unvalidated user-input\n *              may cause the server to communicate with malicious servers.\n * @kind path-problem\n * @problem.severity error\n * @security-severity 9.1\n * @precision high\n * @id java/ssrf\n * @tags security\n *       external/cwe/cwe-918\n */\n\nimport java\nimport semmle.code.java.security.RequestForgeryConfig\nimport RequestForgeryFlow::PathGraph\n\nfrom RequestForgeryFlow::PathNode source, RequestForgeryFlow::PathNode sink\nwhere RequestForgeryFlow::flowPath(source, sink)\nselect sink.getNode(), source, sink, \"Potential server-side request forgery due to a $@.\",\n  source.getNode(), \"user-provided value\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-918/RequestForgery.md",
+    "impl_path": "Security/CWE/CWE-918/RequestForgery.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/unsafe-deserialization",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/unsafe-deserialization</rule_id>\n<vulnerability_type>Deserialization</vulnerability_type>\n<cwe_ids>CWE-502</cwe_ids>\n\n<description>Deserializing user-controlled data may allow attackers to execute arbitrary code.</description>\n\n<cwe_info>\n<name>Deserialization of Untrusted Data</name>\n\n<what_is_vulnerability>The product deserializes untrusted data without sufficiently ensuring that the resulting data will be valid.</what_is_vulnerability>\n\n<consequences>::SCOPE:Integrity:IMPACT:Modify Application Data:IMPACT:Unexpected State:NOTE:Attackers can modify unexpected objects or data that was assumed to be safe from modification. Deserialized data or code could be modified without using the provided accessor functions, or unexpected functions could be invoked.::SCOPE:Availability:IMPACT:DoS: Resource Consumption (CPU):NOTE:If a function is making an assumption on when to terminate, based on a sentry in a string, it could easily never terminate.::SCOPE:Other:IMPACT:Varies by Context:NOTE:The consequences can vary widely, because it depends on which objects or methods are being deserialized, and how they are used. Making an assumption that the code in the deserialized object is valid is dangerous and can enable exploitation. One example is attackers using gadget chains to perform unauthorized actions, such as generating a shell.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>Avoid deserialization of untrusted data if at all possible. If the architecture permits it then use other formats instead of serialized objects, for example JSON or XML. However, these formats should not be deserialized into complex objects because this provides further opportunities for attack. For example, XML-based deserialization attacks are possible through libraries such as XStream and XmlDecoder.\n\nAlternatively, a tightly controlled whitelist can limit the vulnerability of code, but be aw</recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/unsafe-deserialization</rule_id>\n<analysis_type>taint</analysis_type>\n<precision>high</precision>\n<severity>error</severity>\n\n<taint_tracking_config>\n\n<source>any(XStreamEnableWhiteListing ma).getQualifier().(VarAccess).getVariable().getAnAccess() =\n      src.asExpr()</source>\n\n<sink>exists(MethodCall ma |\n      sink.asExpr() = ma.getQualifier() and\n      ma.getMethod() instanceof XStreamReadObjectMethod\n    )</sink>\n\n<barrier>isUnsafeDeserializationSanitizer(node)</barrier>\n\n<additional_flow_step>stepKryoPoolBuilderFactoryArgToConstructor(node1, node2) or\n    stepKryoPoolRunMethodCallQualifierToFunctionalArgument(node1, node2) or\n    stepKryoPoolBuilderChainMethod(node1, node2) or\n    stepKryoPoolBorrowMethod(node1, node2)</additional_flow_step>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name Deserialization of user-controlled data\n * @description Deserializing user-controlled data may allow attackers to\n *              execute arbitrary code.\n * @kind path-problem\n * @problem.severity error\n * @security-severity 9.8\n * @precision high\n * @id java/unsafe-deserialization\n * @tags security\n *       external/cwe/cwe-502\n */\n\nimport java\nimport semmle.code.java.security.UnsafeDeserializationQuery\nimport UnsafeDeserializationFlow::PathGraph\n\nfrom UnsafeDeserializationFlow::PathNode source, UnsafeDeserializationFlow::PathNode sink\nwhere UnsafeDeserializationFlow::flowPath(source, sink)\nselect sink.getNode().(UnsafeDeserializationSink).getMethodCall(), source, sink,\n  \"Unsafe deserialization depends on a $@.\", source.getNode(), \"user-provided value\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-502/UnsafeDeserialization.md",
+    "impl_path": "Security/CWE/CWE-502/UnsafeDeserialization.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/concatenated-sql-query",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/concatenated-sql-query</rule_id>\n<vulnerability_type>SQL Injection</vulnerability_type>\n<cwe_ids>CWE-089, CWE-564</cwe_ids>\n\n<description>Building a SQL or Java Persistence query by concatenating a possibly-untrusted string is vulnerable to insertion of malicious code.</description>\n\n<cwe_info>\n<name>Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')</name>\n\n<what_is_vulnerability>The product constructs all or part of an SQL command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended SQL command when it is sent to a downstream component. Without sufficient removal or quoting of SQL syntax in user-controllable inputs, the generated SQL query can cause those inputs to be interpreted as SQL instead of ordinary user data.</what_is_vulnerability>\n\n<consequences>::SCOPE:Confidentiality:SCOPE:Integrity:SCOPE:Availability:IMPACT:Execute Unauthorized Code or Commands:NOTE:Adversaries could execute system commands, typically by changing the SQL statement to redirect output to a file that can then be executed.::SCOPE:Confidentiality:IMPACT:Read Application Data:NOTE:Since SQL databases generally hold sensitive data, loss of confidentiality is a frequent problem with SQL injection vulnerabilities.::SCOPE:Authentication:IMPACT:Gain Privileges or Assume Identity:IMPACT:Bypass Protection Mechanism:NOTE:If poor SQL commands are used to check user names and passwords or perform other kinds of authentication, it may be possible to connect to the product as another user with no previous knowledge of the password.::SCOPE:Access Control:IMPACT:Bypass Protection Mechanism:NOTE:If authorization information is held in a SQL database, it may be possible to change this information through the successful exploitation of a SQL injection vulnerability.::SCOPE:Integrity:IMPACT:Modify Application Data:NOTE:Just as it may be possible to read sensitive information, it is also possible to modify or even delete this information with a SQL injection attack.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>Usually, it is better to use a SQL prepared statement than to build a complete SQL query with string concatenation. A prepared statement can include a wildcard, written as a question mark (?), for each part of the SQL query that is expected to be filled in by a different value each time it is run. When the query is later executed, a value must be supplied for each wildcard in the query.\n\nIn the Java Persistence Query Language, it is better to use queries with parameters than to build a complete </recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/concatenated-sql-query</rule_id>\n<analysis_type>pattern</analysis_type>\n<precision>medium</precision>\n<severity>error</severity>\n\n<taint_tracking_config>\n\n<source>src instanceof UncontrolledStringBuilderSource</source>\n\n<sink>sink instanceof QueryInjectionSink</sink>\n\n<barrier>node instanceof SimpleTypeSanitizer</barrier>\n\n<additional_flow_step>any(AdditionalQueryInjectionTaintStep s).step(node1, node2)</additional_flow_step>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name Query built by concatenation with a possibly-untrusted string\n * @description Building a SQL or Java Persistence query by concatenating a possibly-untrusted string\n *              is vulnerable to insertion of malicious code.\n * @kind problem\n * @problem.severity error\n * @security-severity 8.8\n * @precision medium\n * @id java/concatenated-sql-query\n * @tags security\n *       external/cwe/cwe-089\n *       external/cwe/cwe-564\n */\n\nimport java\nimport semmle.code.java.security.SqlConcatenatedLib\nimport semmle.code.java.security.SqlInjectionQuery\nimport semmle.code.java.security.SqlConcatenatedQuery\n\nfrom QueryInjectionSink query, Expr uncontrolled\nwhere\n  (\n    builtFromUncontrolledConcat(query.asExpr(), uncontrolled)\n    or\n    exists(StringBuilderVar sbv |\n      uncontrolledStringBuilderQuery(sbv, uncontrolled) and\n      UncontrolledStringBuilderSourceFlow::flow(DataFlow::exprNode(sbv.getToStringCall()), query)\n    )\n  ) and\n  not queryIsTaintedBy(query, _, _)\nselect query, \"Query built by concatenation with $@, which may be untrusted.\", uncontrolled,\n  \"this expression\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-089/SqlConcatenated.md",
+    "impl_path": "Security/CWE/CWE-089/SqlConcatenated.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/spring-disabled-csrf-protection",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/spring-disabled-csrf-protection</rule_id>\n<vulnerability_type>CSRF</vulnerability_type>\n<cwe_ids>CWE-352</cwe_ids>\n\n<description>Disabling CSRF protection makes the application vulnerable to a Cross-Site Request Forgery (CSRF) attack.</description>\n\n<cwe_info>\n<name>Cross-Site Request Forgery (CSRF)</name>\n\n<what_is_vulnerability>The web application does not, or cannot, sufficiently verify whether a request was intentionally provided by the user who sent the request, which could have originated from an unauthorized actor.</what_is_vulnerability>\n\n<consequences>::SCOPE:Confidentiality:SCOPE:Integrity:SCOPE:Availability:SCOPE:Non-Repudiation:SCOPE:Access Control:IMPACT:Gain Privileges or Assume Identity:IMPACT:Bypass Protection Mechanism:IMPACT:Read Application Data:IMPACT:Modify Application Data:IMPACT:DoS: Crash, Exit, or Restart:NOTE:The consequences will vary depending on the nature of the functionality that is vulnerable to CSRF. An attacker could trick a client into making an unintentional request to the web server via a URL, image load, XMLHttpRequest, etc., which would then be treated as an authentic request from the client - effectively performing any operations as the victim, leading to an exposure of data, unintended code execution, etc. If the victim is an administrator or privileged user, the consequences may include obtaining complete control over the web application - deleting or stealing data, uninstalling the product, or using it to launch other attacks against all of the product's users. Because the attacker has the identity of the victim, the scope of CSRF is limited only by the victim's privileges.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>When you use Spring, Cross-Site Request Forgery (CSRF) protection is enabled by default. Spring's recommendation is to use CSRF protection for any request that could be processed by a browser client by normal users.</recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/spring-disabled-csrf-protection</rule_id>\n<analysis_type>pattern</analysis_type>\n<precision>high</precision>\n<severity>error</severity>\n\n<query_code>\n/**\n * @name Disabled Spring CSRF protection\n * @description Disabling CSRF protection makes the application vulnerable to\n *              a Cross-Site Request Forgery (CSRF) attack.\n * @kind problem\n * @problem.severity error\n * @security-severity 8.8\n * @precision high\n * @id java/spring-disabled-csrf-protection\n * @tags security\n *       external/cwe/cwe-352\n */\n\nimport java\nimport semmle.code.java.security.SpringCsrfProtection\n\nfrom MethodCall call\nwhere disablesSpringCsrfProtection(call)\nselect call, \"CSRF vulnerability due to protection being disabled.\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-352/SpringCSRFProtection.md",
+    "impl_path": "Security/CWE/CWE-352/SpringCSRFProtection.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/insecure-trustmanager",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/insecure-trustmanager</rule_id>\n<vulnerability_type>Certificate Validation</vulnerability_type>\n<cwe_ids>CWE-295</cwe_ids>\n\n<description>Trusting all certificates allows an attacker to perform a machine-in-the-middle attack.</description>\n\n<cwe_info>\n<name>Improper Certificate Validation</name>\n\n<what_is_vulnerability>The product does not validate, or incorrectly validates, a certificate.</what_is_vulnerability>\n\n<consequences>::SCOPE:Integrity:SCOPE:Authentication:IMPACT:Bypass Protection Mechanism:IMPACT:Gain Privileges or Assume Identity:NOTE:When a certificate is invalid or malicious, it might allow an attacker to spoof a trusted entity by interfering in the communication path between the host and client. The product might connect to a malicious host while believing it is a trusted host, or the product might be deceived into accepting spoofed data that appears to originate from a trusted host.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>Do not use a custom `TrustManager` that trusts any certificate. If you have to use a self-signed certificate, don't trust every certificate, but instead only trust this specific certificate. See below for an example of how to do this.</recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/insecure-trustmanager</rule_id>\n<analysis_type>taint</analysis_type>\n<precision>high</precision>\n<severity>error</severity>\n\n<taint_tracking_config>\n\n<source>source instanceof InsecureTrustManagerSource</source>\n\n<sink>sink instanceof InsecureTrustManagerSink</sink>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name `TrustManager` that accepts all certificates\n * @description Trusting all certificates allows an attacker to perform a machine-in-the-middle attack.\n * @kind path-problem\n * @problem.severity error\n * @security-severity 7.5\n * @precision high\n * @id java/insecure-trustmanager\n * @tags security\n *       external/cwe/cwe-295\n */\n\nimport java\nimport semmle.code.java.dataflow.DataFlow\nimport semmle.code.java.security.InsecureTrustManagerQuery\nimport InsecureTrustManagerFlow::PathGraph\n\nfrom InsecureTrustManagerFlow::PathNode source, InsecureTrustManagerFlow::PathNode sink\nwhere InsecureTrustManagerFlow::flowPath(source, sink)\nselect sink, source, sink, \"This uses $@, which is defined in $@ and trusts any certificate.\",\n  source, \"TrustManager\",\n  source.getNode().asExpr().(ClassInstanceExpr).getConstructedType() as type, type.getNestedName()\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-295/InsecureTrustManager.md",
+    "impl_path": "Security/CWE/CWE-295/InsecureTrustManager.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/improper-validation-of-array-index",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/improper-validation-of-array-index</rule_id>\n<vulnerability_type>Unknown</vulnerability_type>\n<cwe_ids>CWE-129</cwe_ids>\n\n<description>Using external input as an index to an array, without proper validation, can lead to index out of bound exceptions.</description>\n\n<cwe_info>\n<name>Improper Validation of Array Index</name>\n\n<what_is_vulnerability>The product uses untrusted input when calculating or using an array index, but the product does not validate or incorrectly validates the index to ensure the index references a valid position within the array.</what_is_vulnerability>\n\n<consequences>::SCOPE:Integrity:SCOPE:Availability:IMPACT:DoS: Crash, Exit, or Restart:NOTE:Use of an index that is outside the bounds of an array will very likely result in the corruption of relevant memory and perhaps instructions, leading to a crash, if the values are outside of the valid memory area.::SCOPE:Integrity:IMPACT:Modify Memory:NOTE:If the memory corrupted is data, rather than instructions, the system will continue to function with improper values.::SCOPE:Confidentiality:SCOPE:Integrity:IMPACT:Modify Memory:IMPACT:Read Memory:NOTE:Use of an index that is outside the bounds of an array can also trigger out-of-bounds read or write operations, or operations on the wrong objects; i.e., buffer overflows are not always the result. This may result in the exposure or modification of sensitive data.::SCOPE:Integrity:SCOPE:Confidentiality:SCOPE:Availability:IMPACT:Execute Unauthorized Code or Commands:NOTE:If the memory accessible by the attacker can be effectively controlled, it may be possible to execute arbitrary code, as with a standard buffer overflow and possibly without the use of large inputs if a precise index can be controlled.::SCOPE:Integrity:SCOPE:Availability:SCOPE:Confidentiality:IMPACT:DoS: Crash, Exit, or Restart:IMPACT:Execute Unauthorized Code or Commands:IMPACT:Read Memory:IMPACT:Modify Memory:NOTE:A single fault could allow either an overflow (CWE-788) or underflow (CWE-786) of the array index. What happens next will depend on the type of operation being performed out of bounds, but can expose sensitive information, cause a system crash, or possibly lead to arbitrary code execution.::</consequences>\n\n</cwe_info>\n\n<recommended_fix>The index used in the array access should be checked against the bounds of the array before being used. The index should be smaller than the array size, and it should not be negative.</recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/improper-validation-of-array-index</rule_id>\n<analysis_type>taint</analysis_type>\n<precision>medium</precision>\n<severity>warning</severity>\n\n<taint_tracking_config>\n\n<source>source instanceof ActiveThreatModelSource</source>\n\n<sink>any(CheckableArrayAccess caa).canThrowOutOfBounds(sink.asExpr())</sink>\n\n<barrier>node.getType() instanceof BooleanType</barrier>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name Improper validation of user-provided array index\n * @description Using external input as an index to an array, without proper validation, can lead to index out of bound exceptions.\n * @kind path-problem\n * @problem.severity warning\n * @security-severity 8.8\n * @precision medium\n * @id java/improper-validation-of-array-index\n * @tags security\n *       external/cwe/cwe-129\n */\n\nimport java\nimport semmle.code.java.security.internal.ArraySizing\nimport semmle.code.java.security.ImproperValidationOfArrayIndexQuery\nimport ImproperValidationOfArrayIndexFlow::PathGraph\n\nfrom\n  ImproperValidationOfArrayIndexFlow::PathNode source,\n  ImproperValidationOfArrayIndexFlow::PathNode sink, CheckableArrayAccess arrayAccess\nwhere\n  arrayAccess.canThrowOutOfBounds(sink.getNode().asExpr()) and\n  ImproperValidationOfArrayIndexFlow::flowPath(source, sink)\nselect arrayAccess.getIndexExpr(), source, sink,\n  \"This index depends on a $@ which can cause an ArrayIndexOutOfBoundsException.\", source.getNode(),\n  \"user-provided value\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-129/ImproperValidationOfArrayIndex.md",
+    "impl_path": "Security/CWE/CWE-129/ImproperValidationOfArrayIndex.ql",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/regex-injection",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "<detection_intent>\n<rule_id>java/regex-injection</rule_id>\n<vulnerability_type>Unknown</vulnerability_type>\n<cwe_ids>CWE-730, CWE-400</cwe_ids>\n\n<description>User input should not be used in regular expressions without first being escaped, otherwise a malicious user may be able to provide a regex that could require exponential time on certain inputs.</description>\n\n<recommended_fix>Before embedding user input into a regular expression, use a sanitization function such as `Pattern.quote` to escape meta-characters that have special meaning.</recommended_fix>\n\n</detection_intent>",
+   "mechanism": "<detection_mechanism>\n<rule_id>java/regex-injection</rule_id>\n<analysis_type>taint</analysis_type>\n<precision>high</precision>\n<severity>error</severity>\n\n<taint_tracking_config>\n\n<source>source instanceof ActiveThreatModelSource</source>\n\n<sink>sink instanceof RegexInjectionSink</sink>\n\n<barrier>node instanceof RegexInjectionSanitizer</barrier>\n\n</taint_tracking_config>\n\n<query_code>\n/**\n * @name Regular expression injection\n * @description User input should not be used in regular expressions without first being escaped,\n *              otherwise a malicious user may be able to provide a regex that could require\n *              exponential time on certain inputs.\n * @kind path-problem\n * @problem.severity error\n * @security-severity 7.5\n * @precision high\n * @id java/regex-injection\n * @tags security\n *       external/cwe/cwe-730\n *       external/cwe/cwe-400\n */\n\nimport java\nimport semmle.code.java.security.regexp.RegexInjectionQuery\nimport RegexInjectionFlow::PathGraph\n\nfrom RegexInjectionFlow::PathNode source, RegexInjectionFlow::PathNode sink\nwhere RegexInjectionFlow::flowPath(source, sink)\nselect sink.getNode(), source, sink, \"This regular expression is constructed from a $@.\",\n  source.getNode(), \"user-provided value\"\n\n</query_code>\n\n</detection_mechanism>",
+   "provenance": {
+    "commit": "",
+    "parent": "",
+    "doc_path": "Security/CWE/CWE-730/RegexInjection.md",
+    "impl_path": "Security/CWE/CWE-730/RegexInjection.ql",
+    "fix_url": ""
+   }
+  }
+ ]
+}

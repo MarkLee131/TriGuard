@@ -1,0 +1,64 @@
+<phase>Final Verdict (No I-M Check Mode)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+</alert>
+
+<phase_results>
+{mo_result}
+
+{io_result}
+</phase_results>
+
+<decision_logic>
+**ABLATION MODE: I-M check skipped, verdict determined by M-O and I-O**
+
+The verdict is based on M-O and I-O consistency:
+
+**M-O INCONSISTENT → FALSE POSITIVE (Tool Abstraction Error)**
+- Mechanism's assumptions don't hold in the actual code
+- Examples: sanitization missed, pattern match incorrect, actual behavior differs
+
+**I-O INCONSISTENT → FALSE POSITIVE (Scenario Mismatch)**
+- The vulnerability doesn't apply in this context
+- Examples: trusted source, non-security context, secure API used
+
+**BOTH CONSISTENT → TRUE POSITIVE**
+- Mechanism's evidence holds in the code
+- The security threat exists and is exploitable
+
+**What I-M would have provided (but was skipped):**
+- Classification of WHY a FP occurred (rule design vs code specifics)
+- Understanding of rule approximation behavior
+- Root cause analysis for rule improvement
+
+Note: I-M is for CLASSIFICATION only, not verdict determination.
+Expected impact: Minimal - accuracy should be similar to full pipeline.
+</decision_logic>
+
+<task>
+Based on the M-O and I-O phase results above, provide the final verdict.
+</task>
+
+Provide final result:
+<analysis_result>
+  <verdict>TP or FP</verdict>
+  <confidence>high|medium|low</confidence>
+  <explanation>Brief summary based on M-O and I-O analysis</explanation>
+
+  <consistency_summary>
+    <im_consistent>skipped</im_consistent>
+    <mo_consistent>true|false</mo_consistent>
+    <io_consistent>true|false</io_consistent>
+  </consistency_summary>
+
+  <failure_type>M-O|I-O|null (if TP)</failure_type>
+  <failure_reason>Detailed reason if FP</failure_reason>
+
+  <evidence_summary>
+    <key_finding>Most important finding that determines verdict</key_finding>
+    <blocking_factor>What prevents exploitation (if FP)</blocking_factor>
+  </evidence_summary>
+</analysis_result>

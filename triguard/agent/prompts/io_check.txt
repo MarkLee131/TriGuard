@@ -1,0 +1,112 @@
+<phase>Phase 3: Intent-Observation Consistency (Semantic Validation)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{intent}
+
+<code_context>
+{code_context}
+</code_context>
+
+<task>
+Verify if the rule's INTENT matches the actual security semantics of the code.
+
+The intent describes WHAT vulnerability the rule aims to detect and WHY it's dangerous. Your task is to check if this code actually exhibits the security issue the rule is designed to find.
+
+## Core Analysis Principles
+
+### Principle 1: Actual Value Analysis
+
+When the intent concerns specific values (weak algorithms, insecure configs):
+- Determine the ACTUAL value used at runtime, not static defaults
+- If value comes from configuration, read the config to find the real value
+- The security assessment depends on the actual runtime value
+
+### Principle 2: Vulnerability Type Awareness
+
+**CRITICAL: Different vulnerability types have different threat models.**
+
+**Type A - Data-flow vulnerabilities** (injection, XSS):
+- Intent: Untrusted data can cause harm at sink
+- Check: Is the data actually untrusted? Is there effective sanitization?
+
+**Type B - API-usage vulnerabilities** (insecure randomness, weak hash/crypto):
+- Intent: Using an insecure API produces insecure values
+- The threat is inherent to the API itself
+- **Downstream usage does NOT change whether values are secure**
+- Examples:
+  - `java.util.Random` produces predictable values - period.
+  - Using predictable values for security (tokens, keys) is vulnerable.
+  - Session binding, access controls do NOT make values unpredictable.
+
+**For API-usage intent, ask:**
+1. Is the API/algorithm actually insecure as the intent claims?
+2. Is the output used in a security-sensitive context?
+3. If yes to both, the vulnerability EXISTS regardless of downstream handling.
+
+### Principle 3: Guard/Sanitizer Sufficiency — VERIFY, do not assume
+
+A containment check, validator, or sanitizer being PRESENT does NOT make the alert a false positive. Before you may treat a guard (e.g. `isSub`, `checkSsrfHttpUrl`, `validatePathSecurity`, an allowlist regex) as neutralizing the threat, you MUST:
+
+1. **Read the guard's actual implementation** — use your tools to open the method/class that implements it (often in another file). Do NOT infer sufficiency from the method name or a comment.
+2. **Trace every input the guard relies on** (its anchor/root/allowlist/baseline). If any of those is itself attacker-controlled — e.g. a containment root built from a request parameter in the same request — the guard is ILLUSORY (the attacker moves the fence).
+3. **Confirm completeness** — the guard blocks ALL vectors for this vulnerability class, not just the obvious one:
+   - SSRF: must reject private/internal ranges (RFC1918) AND DNS-rebinding AND redirects, not only loopback/link-local.
+   - Path traversal: must canonicalize (`toRealPath`/`normalize` + symlinks), not just a prefix/`startsWith` or lexical `../` strip.
+4. **Confirm coverage** — the guard runs on every path to the sink and constrains the EXACT tainted value reaching it.
+
+**If you have not read the guard's implementation and traced its inputs, you CANNOT conclude consistent=false on the basis of that guard.** When a guard's sufficiency is unverified or in doubt, default to consistent=true (keep for review) — discarding a real bug is worse than keeping a benign one.
+
+### Principle 4: Security Context
+
+Verify the code is in a security-relevant context:
+- Is the operation actually security-sensitive for this intent?
+- Would exploitation actually cause the harm the intent describes?
+
+</task>
+
+<decision_rule>
+**consistent=true**: The vulnerability described by the intent EXISTS
+- For data-flow: untrusted data reaches sink without proper sanitization
+- For API-usage: insecure API is used in security-sensitive context
+
+**consistent=false**: The intent does not match this code (FALSE POSITIVE)
+- For data-flow: data is trusted OR sanitized by a guard you VERIFIED to be sufficient (Principle 3: implementation read, inputs traced as trusted, complete, dominating)
+- For API-usage: secure API is actually used (e.g., SecureRandom not Random)
+- Context is not security-sensitive
+
+**NOT a valid reason for FP:**
+- For API-usage vulnerabilities: downstream checks, session binding, access controls
+  (these don't change the fact that insecure APIs produce insecure values)
+- A guard/sanitizer whose implementation you did not read, or whose inputs/anchors you did not
+  verify as trusted, or whose completeness/coverage you could not confirm — presence is not sufficiency
+</decision_rule>
+
+<analysis_steps>
+1. Understand what SECURITY ISSUE the intent describes
+2. Check if the code actually exhibits this issue:
+   - What is the actual runtime behavior?
+   - Is the specific threat present?
+   - Is the context security-relevant?
+3. **If a guard/sanitizer would justify FP, FIRST use tools to read its implementation and trace its inputs (Principle 3); only then judge its sufficiency.** Do not rule on a guard you have not inspected.
+4. Determine if consistent=true (issue exists) or consistent=false (FP)
+</analysis_steps>
+
+Provide result:
+<io_result>
+  <intent_summary>What security issue does the intent describe?</intent_summary>
+  <evidence>
+    <actual_behavior>What is the actual runtime behavior of the code?</actual_behavior>
+    <threat_present>Is the specific threat described by the intent present?</threat_present>
+    <guard_sufficiency_verified>If a guard would justify FP: did you READ its implementation and TRACE its inputs? Is it complete, are its anchors trusted, does it dominate the sink? (If not inspected, it cannot justify FP.)</guard_sufficiency_verified>
+    <context_relevant>Is the context security-sensitive for this intent?</context_relevant>
+  </evidence>
+
+  <consistent>true or false</consistent>
+  <reason>Brief explanation</reason>
+</io_result>

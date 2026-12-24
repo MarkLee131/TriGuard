@@ -1,0 +1,93 @@
+{
+  "liblouis": {
+    "repository": "https://github.com/liblouis/liblouis",
+    "version": "3.37.0",
+    "commit": null,
+    "vendored_paths": [
+      "gnulib/"
+    ]
+  },
+  "exiv2": {
+    "repository": "https://github.com/Exiv2/exiv2",
+    "version": "0.28.8",
+    "commit": null,
+    "vendored_paths": [
+      "xmpsdk/"
+    ]
+  },
+  "tpm2-tss": {
+    "repository": "https://github.com/tpm2-software/tpm2-tss",
+    "version": null,
+    "commit": "e4bb08a2",
+    "vendored_paths": []
+  },
+  "redis": {
+    "repository": "https://github.com/redis/redis",
+    "version": "8.8.0",
+    "commit": "5a693aaed0842c4eef21c706b79fa49938ca9f6c",
+    "vendored_paths": [
+      "deps/"
+    ]
+  },
+  "fmt": {
+    "repository": "https://github.com/fmtlib/fmt",
+    "version": "12.1.0",
+    "commit": "407c905e45ad75fc29bf0f9bb7c5c2fd3475976f",
+    "vendored_paths": [
+      "test/gtest/"
+    ]
+  },
+  "ntopng": {
+    "repository": "https://github.com/ntop/ntopng",
+    "version": "6.6",
+    "commit": "9c034502dd7c389e840c09f05bcae0577780c716",
+    "vendored_paths": [
+      "third-party/",
+      "nDPI/",
+      "/usr/include/",
+      "/.local/include/"
+    ]
+  },
+  "cmake": {
+    "repository": "https://gitlab.kitware.com/cmake/cmake",
+    "version": "v4.3.3",
+    "commit": "06cc1d04d8d5a4e13abdadfe20f6937787b1968e",
+    "vendored_paths": [
+      "Utilities/",
+      "/usr/include/"
+    ]
+  },
+  "hunspell": {
+    "repository": "https://github.com/hunspell/hunspell",
+    "version": "v1.7.3",
+    "commit": "c5f98152a274e25b5107101104bef632b83a0cc9",
+    "vendored_paths": []
+  },
+  "libucl": {
+    "repository": "https://github.com/vstakhov/libucl",
+    "version": "0.9.4",
+    "commit": "058286f4f85e2a66130e8bdaddf402d9c78d259c",
+    "vendored_paths": [
+      "klib/",
+      "uthash/"
+    ]
+  },
+  "libplist": {
+    "repository": "https://github.com/libimobiledevice/libplist",
+    "version": "2.7.0",
+    "commit": "cf5897a71ea412ea2aeb1e2f6b5ea74d4fabfd8c",
+    "vendored_paths": [
+      "src/time64.c",
+      "src/jsmn.c"
+    ]
+  },
+  "cfengine": {
+    "repository": "https://github.com/cfengine/core",
+    "version": "3.27.1",
+    "commit": "ad0b553d8b05700e6c3be0c08a02d2d955d6096b",
+    "vendored_paths": [
+      "3rdparty/",
+      "ext/"
+    ]
+  }
+}

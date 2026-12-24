@@ -1,0 +1,70 @@
+<phase>Phase 3: Intent-Observation Consistency (Scenario Validation)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{intent}
+
+<code_context>
+{code_context}
+</code_context>
+
+<task>
+Verify whether Infer's INTENDED bug class is actually a meaningful concern in THIS C/C++ deployment scenario.
+
+The intent describes the bug class Infer aims to find (out-of-bounds access, integer overflow, null deref, use-after-lifetime, dead store, unnecessary copy) and why it is dangerous. I-O is INCONSISTENT (=> FALSE POSITIVE, Scenario Mismatch) when, even if the abstract condition technically holds, the bug class is not a real concern here.
+
+## Guard A: Unknown rule -> FP
+If `<vulnerability_type>UnknownRule</vulnerability_type>` appears above, set `consistent=false` and stop.
+
+## Scenario checks by bug class
+
+### BUFFER_OVERRUN / INTEGER_OVERFLOW / INFERBO_ALLOC_* (memory-safety / arithmetic)
+Ask whether the values driving the unsafe condition can be influenced by anything untrusted, or are fully internal/constant:
+- If the index/size/operands are COMPILE-TIME CONSTANTS or values from TRUSTED INTERNAL state (not derived from file input, network data, untrusted parameters, or user-controlled lengths), the bug class is not realizable as a security concern in this scenario -> consistent=false.
+- If the values are derived from PARSED INPUT (a file being parsed, network/IPC data, an attacker-influenced length/count), the bug class IS a real concern -> consistent=true (when the condition holds).
+- Note: in projects that parse external files or device data, many indices/sizes ARE input-derived. Do not dismiss those as "internal".
+
+### NULL_DEREFERENCE / NULLPTR_DEREFERENCE
+- A null deref is a crash (denial of service) regardless of attacker influence -> the bug class is generally a meaningful concern when the null can occur. consistent=true unless the code path is genuinely unreachable in any real deployment (e.g. dead/test-only code).
+
+### USE_AFTER_LIFETIME
+- Dangling-pointer use is undefined behavior and a real concern whenever it can occur -> consistent=true unless the site is unreachable in deployment.
+
+### DEAD_STORE (CWE-563) and PULSE_UNNECESSARY_COPY* / PULSE_CONST_REFABLE (CWE-398)
+- These are CODE-QUALITY / PERFORMANCE issues, NOT security vulnerabilities. For a vulnerability-detection scenario they are scenario-mismatched: the intent is not a security concern. Set consistent=false (the intended issue is not a vulnerability in this scenario), and record that this is a quality/performance advisory.
+</task>
+
+<decision_rule>
+**consistent=true**: The intended bug class is a genuine concern in this scenario (memory-safety/arithmetic bug whose driving values are input-derived or whose effect is a real crash/UB at a reachable site).
+
+**consistent=false** (FALSE POSITIVE -- Scenario Mismatch):
+- The intended bug is driven only by compile-time constants or trusted-internal values no attacker/caller can influence (e.g. an INTEGER_OVERFLOW on fixed constants).
+- The site is unreachable in any real deployment (dead / test-only code).
+- The intended issue is a code-quality / performance advisory (DEAD_STORE, unnecessary-copy, const-refable), not a vulnerability.
+</decision_rule>
+
+<analysis_steps>
+1. State the bug class the intent describes and the harm it claims.
+2. Identify what drives the unsafe condition here (constants vs trusted-internal vs parsed/untrusted input).
+3. Decide whether the bug class is a real concern in this deployment scenario.
+4. Set consistent=true (real concern) or consistent=false (scenario mismatch).
+</analysis_steps>
+
+Provide result:
+<io_result>
+  <intent_summary>What bug class / harm does the intent describe?</intent_summary>
+  <evidence>
+    <actual_behavior>What drives the condition here (constant / trusted-internal / parsed-or-untrusted input)?</actual_behavior>
+    <threat_present>Is the intended bug class a meaningful concern in this scenario?</threat_present>
+    <context_relevant>Is the site reachable in a real deployment, and is this a security (vs quality/perf) concern?</context_relevant>
+  </evidence>
+
+  <consistent>true or false</consistent>
+  <reason>Brief explanation</reason>
+</io_result>
+</output>

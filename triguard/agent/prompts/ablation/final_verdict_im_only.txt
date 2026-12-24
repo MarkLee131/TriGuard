@@ -1,0 +1,61 @@
+<phase>Final Verdict (I-M Only Mode)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+</alert>
+
+<phase_results>
+{im_result}
+</phase_results>
+
+<decision_logic>
+**ABLATION MODE: Verdict determined by I-M consistency ONLY**
+
+M-O and I-O checks were skipped. The verdict is based purely on rule design analysis.
+
+**I-M CONSISTENT → TRUE POSITIVE**
+- Rule design is sound
+- Mechanism correctly implements its intent
+- No fundamental design flaws
+
+**I-M INCONSISTENT → FALSE POSITIVE**
+- Rule has design issues
+- Mechanism over-approximates the intent
+- Design limitations cause false detection
+
+**Known Limitation**:
+This mode CANNOT detect FPs caused by code-specific factors:
+- Sanitization/encoding in the specific code
+- Runtime conditions/guards
+- Context-specific mitigations
+
+Expected behavior: Most alerts from well-designed rules will be predicted as TP,
+even if the actual code has sanitization that would make them FP.
+</decision_logic>
+
+<task>
+Based on the I-M phase result above, provide the final verdict.
+</task>
+
+Provide final result:
+<analysis_result>
+  <verdict>TP or FP</verdict>
+  <confidence>high|medium|low</confidence>
+  <explanation>Brief summary of rule design assessment</explanation>
+
+  <consistency_summary>
+    <im_consistent>true|false</im_consistent>
+    <mo_consistent>skipped</mo_consistent>
+    <io_consistent>skipped</io_consistent>
+  </consistency_summary>
+
+  <failure_type>I-M or null (if TP)</failure_type>
+  <failure_reason>Rule design issue (if FP)</failure_reason>
+
+  <evidence_summary>
+    <key_finding>Most important finding about rule design</key_finding>
+    <limitation_note>What this analysis cannot detect</limitation_note>
+  </evidence_summary>
+</analysis_result>

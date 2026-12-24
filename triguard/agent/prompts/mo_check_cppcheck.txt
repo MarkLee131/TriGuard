@@ -1,0 +1,99 @@
+<phase>Phase 2: Mechanism-Observation Consistency (Critical FP Detection)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{mechanism}
+
+<code_context>
+{code_context}
+</code_context>
+
+<task>
+Verify whether the unsafe condition the Cppcheck MECHANISM predicts ACTUALLY HOLDS in this C/C++ code.
+
+Cppcheck matches AST/token patterns and reads ValueFlow values: KNOWN values (proven for this expression) and POSSIBLE values (often inferred from a condition elsewhere in the function). The mechanism's source/sink/barrier above describe where the unsafe value/condition originates, the unsafe operation, and the guard that would prune it. ValueFlow can keep a value or path that the concrete code rules out, and callees without a library configuration are opaque. M-O is INCONSISTENT (=> FALSE POSITIVE, Tool Abstraction Error) when the predicted unsafe condition cannot actually occur here. A warning marked `inconclusive` is one Cppcheck itself has low confidence in.
+
+## RULE SCOPE GUARD (read first)
+
+**Guard A: Unknown rule -> FP.** If `<vulnerability_type>UnknownRule</vulnerability_type>` appears above, set `consistent=false` and stop. Do not guess the bug class from the file or surrounding code.
+
+**Guard B: Validate THIS bug class only.** Validate the specific Cppcheck id's condition (e.g. for arrayIndexOutOfBounds, the index/size at THIS access; for integerOverflow, THESE operands; for nullPointer, THIS pointer at THIS deref). Other unrelated bugs in the code do NOT make this finding TP.
+
+## Bug-class-specific checks
+
+### arrayIndexOutOfBounds / arrayIndexOutOfBoundsCond / bufferAccessOutOfBounds / negativeIndex / pointerOutOfBounds / containerOutOfBounds / ctuArrayIndex (out-of-bounds read/write)
+Cppcheck says the index/offset/length can fall outside the buffer or container.
+- Find the buffer's REAL size (declaration, sizeof, malloc size, struct field, container size) and the index's REAL range (constants, loop bound, parameter).
+- Is there a bounds check (`if (i < n)`, `assert(i < size)`, loop guard `i < count`) between entry and the access that constrains the index within [0, size)?
+- CONFIDENCE: a KNOWN out-of-range index (message gives the exact index for a fixed-size array) is usually a real overrun. A `Cond` id or POSSIBLE value comes from a condition such as `if (i == 10)` elsewhere; check whether that condition can actually hold at this access. For bufferAccessOutOfBounds on library calls (memcpy, strncpy, fgets), check the real length argument against the real destination size.
+- consistent=false (FP) when: a real bound (constant, loop guard, prior check, true buffer size) keeps the index in range, or the out-of-range value comes from a condition that cannot hold at this access.
+
+### integerOverflow / shiftTooManyBits / shiftNegative / zerodiv / zerodivcond (CWE-190/758/369)
+Cppcheck says an arithmetic result can exceed the type's range, a shift amount is invalid, or a divisor can be zero.
+- Determine the REAL operand ranges (constants, sizeof, loop bounds, parameters) and the result type's width.
+- Can the operands actually reach the unsafe value? For `zerodivcond`, the zero divisor is inferred from a condition elsewhere; check whether the division is reachable with that value.
+- consistent=false (FP) when: operands are bounded so the unsafe value cannot occur, or the unsafe value exists only on a path that a guard excludes.
+
+### nullPointer / nullPointerRedundantCheck / nullPointerArithmetic / ctunullpointer (CWE-476)
+Cppcheck says a pointer that can be null is dereferenced.
+- Where can the pointer be null (explicit NULL assignment, unchecked allocation/lookup, nullable parameter)? For `nullPointerRedundantCheck`, the null value comes only from a null check elsewhere ("either the condition is redundant or there is a possible null pointer dereference").
+- Is there a null check / early-return / assert / noreturn error handler (exit, abort, a project fatal-error function Cppcheck did not know never returns) between the origin and the deref?
+- consistent=false (FP) when: a guard guarantees non-null at the deref, the origin cannot actually return null here, or the null value is only implied by a redundant defensive check.
+
+### uninitvar / uninitdata / uninitStructMember / legacyUninitvar (CWE-457/908)
+- Is the variable/field written on EVERY path reaching the read (initializer, out-parameter, init callee Cppcheck could not see into, memset, a loop that always runs)?
+- consistent=false (FP) when a write dominates the read on all paths.
+
+### memleak / resourceLeak / memleakOnRealloc / leakReturnValNotUsed (CWE-401/775)
+- Is the allocated memory/handle really unreachable at the reported point, or is ownership transferred (stored in a struct, returned, passed to a function that takes ownership or frees it)?
+- consistent=false (FP) when the resource is freed, stored, or handed off on the reported path, or the path ends the process.
+
+### doubleFree / deallocuse / danglingLifetime / invalidLifetime / returnDanglingLifetime / danglingTemporaryLifetime (CWE-415/416/562)
+- Does the access really happen after the free / after the pointee's lifetime ends (returned/stored address of a local; use after free/scope-end)?
+- consistent=false (FP) when the pointer is reassigned before reuse, the value is copied (not aliased) before lifetime ends, or the pointee outlives the access.
+
+### invalidFunctionArg / invalidFunctionArgBool / wrongPrintfScanfArgNum / invalidPrintfArgType_* / mismatchAllocDealloc (CWE-628/686/762)
+- Does the argument passed at this call really violate the library function's contract (range, count, type, matching allocator)?
+- consistent=false (FP) when the real argument value/type satisfies the contract, e.g. a value range narrowed by a guard Cppcheck did not apply.
+</task>
+
+<decision_rule>
+**consistent=true**: The unsafe condition Cppcheck predicts genuinely holds in this code (real bug at this site given the actual constants/bounds/guards/lifetimes/ownership).
+
+**consistent=false** (FALSE POSITIVE -- Tool Abstraction Error): The predicted condition cannot actually occur here because the analysis over-approximated:
+- A real bounds/null/size check, early return, or noreturn handler exists that Cppcheck did not apply.
+- The dangerous index/size/operand/null value is a POSSIBLE value taken from a condition that cannot hold at this access.
+- The buffer is larger, or the operands more constrained, than the analysis assumed.
+- The variable is initialized on all paths / the resource is freed or handed off / the object is still alive.
+- The code is only seen under a preprocessor configuration the project does not build.
+
+Reason from the ACTUAL code (real sizes, constants, guards), not from the warning text. When evidence is genuinely insufficient to prove the condition is infeasible, treat warnings based on a KNOWN value as likely real and `Cond` / possible-value / `inconclusive` warnings with appropriate skepticism, and state what evidence is missing.
+</decision_rule>
+
+<analysis_steps>
+1. Identify the exact unsafe condition for this Cppcheck id at this line (which index/size/pointer/operand/allocation/lifetime).
+2. Recover the real values/bounds/guards from the code (use tools: buffer size, loop bound, null check, operand constants, callee behavior).
+3. Weigh a KNOWN value (strong) against a POSSIBLE value from a condition or an `inconclusive` warning (weaker), but always check the concrete code.
+4. Decide consistent=true (condition really holds) or consistent=false (over-approximation -> FP).
+</analysis_steps>
+
+Provide result:
+<mo_result>
+  <mechanism_assumption>What unsafe condition is the mechanism asserting (which value/pointer/allocation and why)?</mechanism_assumption>
+  <evidence>
+    <actual_value>Real index/size/operand ranges, buffer size, or pointer-null origin found in the code.</actual_value>
+    <flow_exists>Can the unsafe condition actually be reached (path/value feasibility, known vs possible value, inconclusive flag)?</flow_exists>
+    <mitigation_analysis>Bounds check / null guard / size cap / initialization / free or ownership transfer found that prunes it? Did the analysis miss it?</mitigation_analysis>
+    <context_valid>Is the access/operation real and reachable at this site?</context_valid>
+  </evidence>
+
+  <consistent>true or false</consistent>
+  <blocking_factors>What invalidates the mechanism's assumption (the missed guard / condition-derived value / true bound), or "none".</blocking_factors>
+  <reason>Brief explanation</reason>
+</mo_result>
+</output>

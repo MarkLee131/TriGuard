@@ -1,0 +1,43 @@
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+<rule_description>
+{intent}
+
+{mechanism}
+</rule_description>
+
+<observed_code>
+{code_context}
+</observed_code>
+
+<task>
+Step 2 — Exploitability Check.
+
+Assume the code pattern the rule looks for is present (Step 1 said so).
+Question: Does this alert represent a real, exploitable vulnerability in
+THIS specific code context?
+
+Consider, where relevant to the rule's vulnerability class:
+- Are there effective sanitisers, validators, or framework protections that
+  neutralise the threat for this sink?
+- Is the data the rule treats as untrusted actually attacker-controllable,
+  or is it from a trusted source (configuration, hard-coded literal, internal
+  service)?
+- Does the dangerous behaviour the rule describes actually apply to how the
+  flagged code is used (e.g. is the dangerous API really invoked in a
+  security-sensitive way)?
+
+Use the available tools to read additional code if needed.
+
+Emit exactly:
+
+<exploitability_check>
+  <real_vulnerability>true or false</real_vulnerability>
+  <reasoning>brief, evidence-based explanation</reasoning>
+</exploitability_check>
+</task>

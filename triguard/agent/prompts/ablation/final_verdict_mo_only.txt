@@ -1,0 +1,61 @@
+<phase>Final Verdict (M-O Only Mode)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+</alert>
+
+<phase_results>
+{mo_result}
+</phase_results>
+
+<decision_logic>
+**ABLATION MODE: Verdict determined by M-O consistency ONLY**
+
+I-O and I-M checks were skipped. The verdict is based purely on mechanism-observation
+analysis (tool-abstraction error detection).
+
+**M-O CONSISTENT → TRUE POSITIVE**
+- Mechanism assumptions hold in the actual code
+- Dangerous flow exists with no effective sanitization (Type A)
+- Insecure API is genuinely used in a security-sensitive context (Type B)
+
+**M-O INCONSISTENT → FALSE POSITIVE (Tool-Abstraction Error)**
+- Mechanism assumption is invalidated by the actual code
+- Actual runtime value is safe, or effective sanitization present, or secure API used
+
+**Known Limitation**:
+This mode CANNOT detect FPs caused by broader scenario mismatch:
+- Trusted/constant data source that makes the vulnerability inapplicable
+- Non-security-sensitive operation context
+- Wrong vulnerability type for this deployment scenario
+
+Expected behavior: FPs caused by scenario mismatch (not mechanism error) will be
+predicted as TP in this mode - that is the expected limitation under test.
+</decision_logic>
+
+<task>
+Based on the M-O phase result above, provide the final verdict.
+</task>
+
+Provide final result:
+<analysis_result>
+  <verdict>TP or FP</verdict>
+  <confidence>high|medium|low</confidence>
+  <explanation>Brief summary of mechanism-observation assessment</explanation>
+
+  <consistency_summary>
+    <im_consistent>skipped</im_consistent>
+    <mo_consistent>true|false</mo_consistent>
+    <io_consistent>skipped</io_consistent>
+  </consistency_summary>
+
+  <failure_type>M-O or null (if TP)</failure_type>
+  <failure_reason>Tool-abstraction error (if FP)</failure_reason>
+
+  <evidence_summary>
+    <key_finding>Most important finding about mechanism-observation consistency</key_finding>
+    <limitation_note>What this analysis cannot detect</limitation_note>
+  </evidence_summary>
+</analysis_result>

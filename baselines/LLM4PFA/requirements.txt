@@ -1,0 +1,6 @@
+# LLM4PFA re-implementation (also imports ../BugLens/buglens for alert loading and the Java index)
+openai>=1.0.0
+python-dotenv>=1.0.0
+tree-sitter>=0.22
+tree-sitter-java>=0.21
+z3-solver>=4.12

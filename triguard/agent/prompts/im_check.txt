@@ -1,0 +1,41 @@
+<phase>Phase 1: Intent-Mechanism Consistency (Rule Design Analysis)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{intent}
+
+{mechanism}
+
+<task>
+Analyze whether the rule's detection MECHANISM is mis-designed relative to its stated INTENT, at the RULE DESIGN level (a property of the rule, independent of any single program).
+
+This is NOT about whether a specific alert is a false positive, and NOT about inherent analysis imprecision.
+
+**CRITICAL: distinguish a rule-DESIGN defect from inherent sound-analysis imprecision.**
+- A sound taint/dataflow rule is ALWAYS over-approximate: it flags some infeasible or sanitized flows. This is inherent to sound static analysis, NOT a design defect. Do NOT report it as inconsistent.
+- "Missing a sanitizer", "incomplete sink coverage", "may miss some cases", "could be more precise" are mechanism-vs-code abstraction gaps handled elsewhere (M--O), NOT rule-design defects. Do NOT flag them here.
+
+Report **consistent=false ONLY** when the mechanism's DECLARED categories, scope or reporting condition are categorically WRONG for the intent --- a defect that mis-targets the rule's warnings by design. The qualifying cases are:
+1. **Wrong / conflated threat:** declared sinks/sources cover a different CWE, or two distinct threats are merged into one rule (e.g. a broken-ENCRYPTION rule that enumerates HASH functions; one query covering two unrelated CWEs).
+2. **Wrong attacker model:** the declared source CATEGORY mismatches the intent's attacker (e.g. local sources included where the threat is remote-only).
+3. **Inverted / incomplete fixed enumeration:** the rule's design hinges on an explicit allowlist/denylist that is wrong by construction (a secure item missing from a secure allowlist; a non-weak item in the weak list; a purely syntactic literal match that captures the wrong things, e.g. the substring 'ECB' matching 'RSA/ECB'). A fixed list of SAFE or TRUSTED items that omits items the intent itself treats as safe or trusted is such a defect, even though its effect is extra warnings: every use of an omitted item is reported by design. This is different from the "incomplete sink coverage" exclusion above, which concerns missed detections.
+4. **Categorical sink-kind mismatch:** the declared sink kind is the wrong kind for the threat action, visible from the rule's declaration (not from library internals).
+5. **Wrong trigger condition (property and pattern rules):** for a rule that checks a property of the code rather than a source-to-sink flow (e.g. an undefined-behaviour, type, or configuration check), the condition under which the mechanism reports differs from the condition the intent states, or from the definition in the language standard or specification the intent relies on: a bound computed from the wrong quantity, an operator, operand, type or case set that is wider than the one the intent names, or a second, different condition reported under the same rule. Compare the mechanism's reporting condition with that definition step by step.
+
+If none of these categorical design mismatches is present, output **consistent=true** --- even if the taint analysis is over-approximate in practice.
+Only a mismatch that makes the rule REPORT code that the intent does not target counts, in all five kinds. A mechanism that is narrower than its intent (it misses some cases the intent covers, e.g. an incomplete list of weak or dangerous items, or a pattern that matches only some forms) is NOT a design defect here: output consistent=true for it.
+Decide on the evidence: if you identify a concrete mismatch of one of these five kinds in the rule's intent and mechanism, output consistent=false, and do not downgrade it to an "implementation detail", "policy choice" or "conservative design". Output consistent=true when you find no such concrete mismatch.
+</task>
+
+Provide result:
+<im_result>
+  <consistent>true or false</consistent>
+  <approximation_type>over|under|exact</approximation_type>
+  <design_issues>any rule design issues identified</design_issues>
+  <reason>explanation of mechanism vs intent alignment</reason>
+</im_result>

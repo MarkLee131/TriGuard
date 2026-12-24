@@ -1,0 +1,1408 @@
+{
+  "version": "1.0",
+  "tool": {
+    "name": "infer",
+    "infer_version": "1.2.0",
+    "source": "https://fbinfer.com/docs/all-issue-types",
+    "invocation": "infer run --bufferoverrun --pulse"
+  },
+  "cwe_index": {
+    "CWE-476": {
+      "cwe_id": "CWE-476",
+      "name": "NULL Pointer Dereference",
+      "description": "A NULL pointer dereference occurs when the application dereferences a pointer that it expects to be valid, but is NULL, typically causing a crash or exit.",
+      "common_consequences": "Availability: a NULL pointer dereference frequently results in a crash (denial of service). In some cases it may be leveraged for code execution.",
+      "potential_mitigations": "Check the return value of allocation/lookup functions before dereferencing; ensure pointers are non-null on every path; use explicit null checks or assertions."
+    },
+    "CWE-457": {
+      "cwe_id": "CWE-457",
+      "name": "Use of Uninitialized Variable",
+      "description": "The code uses a variable that has not been initialized, leading to unpredictable or unintended results.",
+      "common_consequences": "Reading an uninitialized value yields indeterminate behavior; it can leak stale stack/heap contents, cause logic errors, or be undefined behavior in C/C++.",
+      "potential_mitigations": "Initialize all variables at declaration; ensure every path that reads a variable first writes it; avoid reading struct fields before they are set."
+    },
+    "CWE-825": {
+      "cwe_id": "CWE-825",
+      "name": "Expired Pointer Dereference (Use After Free / Use After Lifetime)",
+      "description": "The program dereferences a pointer that it expects to be valid but is instead pointing to memory whose lifetime has ended (e.g. a stack variable that went out of scope, or freed heap memory).",
+      "common_consequences": "Use after the lifetime of an object yields undefined behavior: reads of garbage, memory corruption, crashes, and potential exploitation.",
+      "potential_mitigations": "Do not return or store pointers/references to local (stack) variables; bound the use of a pointer to the lifetime of the pointed-to object; avoid dangling references."
+    },
+    "CWE-563": {
+      "cwe_id": "CWE-563",
+      "name": "Assignment to Variable without Use (Dead Store)",
+      "description": "The variable's value is assigned but never subsequently used (read), making the write dead. This is a code-quality / logic smell rather than a security vulnerability, but a dead store can indicate a missing read or a logic mistake.",
+      "common_consequences": "Usually harmless at runtime, but a dead store can hide a bug (the value the programmer intended to use is overwritten or never read).",
+      "potential_mitigations": "Remove the unused assignment, or fix the logic so the written value is actually consumed."
+    },
+    "CWE-398": {
+      "cwe_id": "CWE-398",
+      "name": "Indicator of Poor Code Quality",
+      "description": "The code has features that do not directly introduce a vulnerability, but indicate that the product has not been carefully developed or maintained (e.g. unnecessary copies, redundant work).",
+      "common_consequences": "Performance regressions and maintainability issues; not a security vulnerability.",
+      "potential_mitigations": "Pass by const reference instead of by value, move instead of copy, and remove redundant copies where the copy is never mutated."
+    },
+    "CWE-125": {
+      "cwe_id": "CWE-125",
+      "name": "Out-of-bounds Read",
+      "description": "The product reads from a buffer using an index or pointer that references a memory location prior to or after the intended boundary of the buffer.",
+      "common_consequences": "Confidentiality: out-of-bounds reads can disclose adjacent memory; they can also crash the program (denial of service) or, combined with other bugs, aid exploitation.",
+      "potential_mitigations": "Validate that the index/offset is within [0, size) before access; bound loop counters; check the result of size-computing arithmetic for overflow before using it as a length."
+    },
+    "CWE-787": {
+      "cwe_id": "CWE-787",
+      "name": "Out-of-bounds Write",
+      "description": "The product writes to a buffer using an index or pointer that references a memory location after the end (or before the start) of the intended buffer.",
+      "common_consequences": "Integrity/Availability: out-of-bounds writes corrupt adjacent memory, crash the program, and are a frequent root cause of memory-corruption exploits (code execution).",
+      "potential_mitigations": "Bounds-check every index/offset against the buffer size before writing; use safe APIs that take an explicit length; verify length arithmetic does not overflow."
+    },
+    "CWE-190": {
+      "cwe_id": "CWE-190",
+      "name": "Integer Overflow or Wraparound",
+      "description": "The product performs a calculation that can produce an integer overflow or wraparound when the logic assumes the result is always larger (or has the same sign as) the operands; the wrapped value then feeds a security-sensitive use such as a size, index, or loop bound.",
+      "common_consequences": "An overflowed value used as an allocation size or bound leads to under-allocation and subsequent buffer overflow, or to incorrect logic; can cause crashes or be exploitable.",
+      "potential_mitigations": "Validate operand ranges before arithmetic; use checked/widening arithmetic or overflow-detecting builtins; reject untrusted inputs that could drive the operands to overflow."
+    },
+    "CWE-131": {
+      "cwe_id": "CWE-131",
+      "name": "Incorrect Calculation of Buffer Size",
+      "description": "The software incorrectly calculates the size of a buffer to allocate; a too-small or zero-length buffer leads to subsequent out-of-bounds access.",
+      "common_consequences": "Out-of-bounds read/write, under-allocation, memory corruption or crash."
+    },
+    "CWE-401": {
+      "cwe_id": "CWE-401",
+      "name": "Missing Release of Memory after Effective Lifetime",
+      "description": "The product does not sufficiently track and release allocated memory after it has been used, making the memory unavailable for reallocation and reuse.",
+      "common_consequences": "Availability: unreleased memory accumulates over time; repeated leaks on a reachable path exhaust memory and cause denial of service.",
+      "potential_mitigations": "Free every allocation on all paths, including error and early-return paths; give each allocation a clear owner that releases it."
+    },
+    "CWE-416": {
+      "cwe_id": "CWE-416",
+      "name": "Use After Free",
+      "description": "The product reuses or references memory after it has been freed.",
+      "common_consequences": "Undefined behavior: reads of stale data, memory corruption, crashes, and potentially arbitrary code execution.",
+      "potential_mitigations": "Do not access memory after it is freed; set pointers to NULL after freeing and make sure no other alias is used afterwards."
+    },
+    "CWE-789": {
+      "cwe_id": "CWE-789",
+      "name": "Memory Allocation with Excessive Size Value",
+      "description": "The product allocates memory based on a large size value without ensuring that the size is within expected limits.",
+      "common_consequences": "Availability: the allocation fails or exhausts memory, causing denial of service.",
+      "potential_mitigations": "Validate the allocation size against an expected maximum before allocating; handle requests that exceed the limit."
+    },
+    "CWE-362": {
+      "cwe_id": "CWE-362",
+      "name": "Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')",
+      "description": "The product contains a code sequence that can run concurrently with other code, and the sequence requires temporary, exclusive access to a shared resource, but a timing window exists in which the shared resource can be modified by another code sequence that is operating concurrently.",
+      "common_consequences": "Corrupted or inconsistent shared state, lost updates, crashes, and in some cases security-relevant state confusion.",
+      "potential_mitigations": "Protect every access to shared mutable state with the same synchronization, or make the state immutable or thread-confined."
+    },
+    "CWE-758": {
+      "cwe_id": "CWE-758",
+      "name": "Reliance on Undefined, Unspecified, or Implementation-Defined Behavior",
+      "description": "The product uses an API function, data structure, or other entity in a way that relies on properties that are not always guaranteed to hold for that entity.",
+      "common_consequences": "Behavior that differs between compilers, platforms or runs, including crashes and silent data corruption.",
+      "potential_mitigations": "Use the entity only under the conditions its contract guarantees, and check those conditions explicitly."
+    },
+    "CWE-562": {
+      "cwe_id": "CWE-562",
+      "name": "Return of Stack Variable Address",
+      "description": "A function returns the address of a stack variable, which will cause unintended program behavior, typically in the form of a crash.",
+      "common_consequences": "Dangling pointers to reused stack memory: reads of garbage, memory corruption, crashes.",
+      "potential_mitigations": "Do not let the address of a local variable outlive the function; allocate on the heap or copy the value out."
+    },
+    "CWE-665": {
+      "cwe_id": "CWE-665",
+      "name": "Improper Initialization",
+      "description": "The product does not initialize or incorrectly initializes a resource, which might leave the resource in an unexpected state when it is accessed or used.",
+      "common_consequences": "Use of values that are not yet set up, leading to wrong results or crashes.",
+      "potential_mitigations": "Make sure every resource is initialized before its first use, independent of the order in which modules are loaded."
+    }
+  },
+  "rules": {
+    "NULLPTR_DEREFERENCE": {
+      "rule_id": "NULLPTR_DEREFERENCE",
+      "name": "Null Dereference",
+      "description": "A pointer that the analysis determined could be null is dereferenced on a feasible path. Reported by Infer's Pulse checker via a disjunctive, bi-abduction-style summary that tracks the null value from its origin (e.g. a malloc null-case, an unchecked lookup, or an explicit null assignment) to the dereference site.",
+      "query_path": "Pulse (latent/manifest null dereference)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#nullptr_dereference",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-476"
+        ],
+        "checker": "pulse",
+        "category": "Null pointer dereference",
+        "tags": [
+          "memory",
+          "null",
+          "external/cwe/cwe-476"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Null Pointer Dereference",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-476",
+            "name": "NULL Pointer Dereference",
+            "description": "The product dereferences a pointer that it expects to be valid, but is NULL, typically causing a crash or exit.",
+            "common_consequences": "Crash / denial of service; potentially exploitable.",
+            "potential_mitigations": "Null-check allocation and lookup results before dereferencing; ensure non-null on all paths."
+          }
+        ],
+        "doc_recommendation": "Confirm whether the value the analysis flagged as null can actually be null at this site (e.g. the malloc/lookup is checked or cannot fail). If a null check exists between the origin and the dereference, or the origin cannot return null, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, disjunctive summaries / bi-abduction)",
+        "query_code": "Pulse symbolically executes each procedure, building disjuncts of abstract states. A disjunct in which a pointer is bound to a null/invalid address and then dereferenced yields NULLPTR_DEREFERENCE.",
+        "taint_config": {
+          "isSource": "Origin of the null value: a modelled allocator's null case (e.g. `malloc (null case)`), an unchecked lookup returning null, a parameter assumed nullable, or an explicit assignment of null/0/nullptr.",
+          "isSink": "A dereference of the pointer (`*p`, `p->field`, indexing, or passing where the callee dereferences) on a path where the abstract value is still null.",
+          "isBarrier": "A feasible null-check (`if (p)`, `assert(p)`, early return on null, or a callee that establishes non-nullness) on the path between source and sink prunes the null disjunct and suppresses the report."
+        }
+      }
+    },
+    "PULSE_UNINITIALIZED_VALUE": {
+      "rule_id": "PULSE_UNINITIALIZED_VALUE",
+      "name": "Uninitialized Value",
+      "description": "A value is read before it has been initialized. Reported by Infer's Pulse checker, which tracks abstract memory state and flags a read of a stack variable or struct field whose location has never been written on the path reaching the read.",
+      "query_path": "Pulse (uninitialized read)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#pulse_uninitialized_value",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-457"
+        ],
+        "checker": "pulse",
+        "category": "Memory error",
+        "tags": [
+          "memory",
+          "uninitialized",
+          "external/cwe/cwe-457"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Uninitialized Value",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-457",
+            "name": "Use of Uninitialized Variable",
+            "description": "The code uses a variable that has not been initialized, leading to unpredictable or unintended results.",
+            "common_consequences": "Indeterminate behavior; stale-memory leakage; undefined behavior in C/C++.",
+            "potential_mitigations": "Initialize variables at declaration; ensure every read is dominated by a write on all paths."
+          }
+        ],
+        "doc_recommendation": "Check whether the variable/field is in fact written on every path that reaches the read (e.g. via an out-parameter, an initializer the analysis did not model, or a callee that initializes by reference). If so, this is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, disjunctive summaries)",
+        "query_code": "Pulse models each abstract memory cell with an initialization status. Reading a cell that is still 'uninitialized' in the current disjunct produces PULSE_UNINITIALIZED_VALUE.",
+        "taint_config": {
+          "isSource": "Declaration of a local variable or struct field without an initializer (the cell starts in the uninitialized abstract state).",
+          "isSink": "A read of that cell (`use of x`, `_.field`) on a path where no write has occurred.",
+          "isBarrier": "Any write to the cell before the read (direct assignment, an initializing callee, or an out-parameter the analysis can model) clears the uninitialized state and suppresses the report."
+        }
+      }
+    },
+    "USE_AFTER_LIFETIME": {
+      "rule_id": "USE_AFTER_LIFETIME",
+      "name": "Use After Lifetime",
+      "description": "A pointer or reference is accessed after the object it points to has been destroyed -- typically the address of a stack (local) variable whose scope has ended, or memory whose lifetime ended during a call. Reported by Infer's Pulse checker, which models object lifetimes in the abstract heap.",
+      "query_path": "Pulse (lifetime / invalidation tracking)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#use_after_lifetime",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-825"
+        ],
+        "checker": "pulse",
+        "category": "Memory error",
+        "tags": [
+          "memory",
+          "lifetime",
+          "dangling",
+          "external/cwe/cwe-825"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Use After Lifetime",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-825",
+            "name": "Expired Pointer Dereference",
+            "description": "The program dereferences a pointer pointing to memory whose lifetime has ended (dangling stack/heap reference).",
+            "common_consequences": "Undefined behavior: garbage reads, memory corruption, crashes, potential exploitation.",
+            "potential_mitigations": "Never return or store addresses of locals; ensure pointer use is within the pointee's lifetime."
+          }
+        ],
+        "doc_recommendation": "Verify whether the flagged access really outlives the pointed-to object. If the value is copied (not aliased) before the lifetime ends, or the pointee actually outlives the access, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, lifetime/invalidation tracking)",
+        "query_code": "Pulse records an 'invalidation' event when an object's lifetime ends (stack frame pop, destructor, free). Accessing an abstract address marked invalidated yields USE_AFTER_LIFETIME, with the trace linking the invalidation and the use.",
+        "taint_config": {
+          "isSource": "An invalidation event: end of a stack variable's scope, a destructor call, or a free that ends the pointee's lifetime (the abstract address becomes invalid).",
+          "isSink": "A subsequent read/write through a pointer or reference that aliases the now-invalid address.",
+          "isBarrier": "Copying the value (not the address) before the lifetime ends, or the pointee genuinely outliving the access, means no invalid address is dereferenced and no report is produced."
+        }
+      }
+    },
+    "USE_AFTER_FREE": {
+      "rule_id": "USE_AFTER_FREE",
+      "name": "Use After Free",
+      "description": "An address that was invalidated by a call to `free` in C is dereferenced. Reported as \"Use After Free\" by Infer's Pulse checker (category: Memory error), which records the `free` as an invalidation of the abstract address and reports a later access through a pointer to it.",
+      "query_path": "Pulse (invalidation tracking, free)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#use_after_free",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-416"
+        ],
+        "checker": "pulse",
+        "category": "Memory error",
+        "tags": [
+          "memory",
+          "free",
+          "dangling",
+          "external/cwe/cwe-416"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Use After Free",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-416",
+            "name": "Use After Free",
+            "description": "The program reads or writes through a pointer whose memory was released by `free`.",
+            "common_consequences": "Undefined behavior: stale data, memory corruption, crashes, potential exploitation.",
+            "potential_mitigations": "Do not access memory after freeing it."
+          }
+        ],
+        "doc_recommendation": "Check whether the memory accessed is really the memory that was freed, on a path that can actually execute. If the pointer refers to valid memory again before the access, or the free and the access cannot occur on the same execution, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, lifetime/invalidation tracking)",
+        "query_code": "Pulse records an 'invalidation' event when `free` is called on an abstract address, including frees that happen inside a callee and are captured in its summary. A later dereference of an address marked invalidated by `free` yields USE_AFTER_FREE, with the trace linking the free and the access.",
+        "taint_config": {
+          "isSource": "A call to `free` (directly or inside a callee) that invalidates the abstract address.",
+          "isSink": "A subsequent read/write/dereference through a pointer that still aliases the invalidated address.",
+          "isBarrier": "The pointer referring to valid memory again before the access, or the free and the access lying on mutually infeasible paths, removes the invalid address and suppresses the report."
+        }
+      }
+    },
+    "MEMORY_LEAK_C": {
+      "rule_id": "MEMORY_LEAK_C",
+      "name": "Memory Leak (C)",
+      "description": "Memory allocated with `malloc` is not freed. Reported as \"Memory Leak\" by Infer's Pulse checker (category: Resource leak); only reported in C and Objective-C code. In Objective-C it also covers Core Foundation / Core Graphics objects that are not released.",
+      "query_path": "Pulse (allocation tracking, unreachable allocated memory)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#memory_leak_c",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "resource-leak",
+        "cwe_ids": [
+          "CWE-401"
+        ],
+        "checker": "pulse",
+        "category": "Resource leak",
+        "tags": [
+          "memory",
+          "leak",
+          "allocation",
+          "external/cwe/cwe-401"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Memory Leak",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-401",
+            "name": "Missing Release of Memory after Effective Lifetime",
+            "description": "Memory obtained from an allocator such as `malloc` becomes unreachable without being freed.",
+            "common_consequences": "Memory exhaustion over time (denial of service) when the leaking path is executed repeatedly.",
+            "potential_mitigations": "Free the allocation on every path, including error paths; transfer ownership explicitly when returning or storing the pointer."
+          }
+        ],
+        "doc_recommendation": "Check whether the allocated memory really becomes unreachable without being freed. If the program keeps a reference to it (for example by returning or storing the pointer) and releases it elsewhere, or frees it through a function the analysis does not model, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, allocation/reachability tracking)",
+        "query_code": "Pulse marks the abstract address returned by a modelled allocator as allocated. When the address is no longer reachable from any variable or heap cell while still allocated and not freed, MEMORY_LEAK_C is reported.",
+        "taint_config": {
+          "isSource": "A call to a modelled allocator (e.g. `malloc`) that returns an allocated abstract address.",
+          "isSink": "The point where that address is no longer reachable from any live variable or heap cell while still allocated.",
+          "isBarrier": "A matching `free`, or keeping the pointer reachable (e.g. returning or storing it), suppresses the report."
+        }
+      }
+    },
+    "DEAD_STORE": {
+      "rule_id": "DEAD_STORE",
+      "name": "Dead Store",
+      "description": "A value is written to a variable but never read afterwards on any path, making the assignment dead. Reported by Infer's Liveness checker, a backward (post-to-pre) abstract interpretation that computes the set of live variables and flags writes to variables that are not live immediately after.",
+      "query_path": "Liveness (backward dataflow)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#dead_store",
+      "metadata": {
+        "severity": "error",
+        "precision": "high",
+        "kind": "code-quality",
+        "cwe_ids": [
+          "CWE-563"
+        ],
+        "checker": "liveness",
+        "category": "Logic error",
+        "tags": [
+          "quality",
+          "dead-store",
+          "liveness",
+          "external/cwe/cwe-563"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Dead Store",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-563",
+            "name": "Assignment to Variable without Use",
+            "description": "The variable's value is assigned but never subsequently used, making the store dead.",
+            "common_consequences": "Code-quality smell; usually harmless at runtime but may hide a missing read or logic mistake. Not a security vulnerability.",
+            "potential_mitigations": "Remove the unused assignment or fix the logic so the value is consumed."
+          }
+        ],
+        "doc_recommendation": "Check whether the variable is actually read later through an alias, a pointer/out-parameter, a macro expansion, or a path the intraprocedural liveness analysis cannot see (e.g. error-handling that the value feeds). Such uses make the store live and the report a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Liveness, backward intraprocedural dataflow)",
+        "query_code": "Liveness propagates the set of variables read on some forward path backward over the CFG. A write to a variable that is not in the live-after set is a dead store.",
+        "taint_config": {
+          "isSource": "An assignment/write to a local variable (the def being checked for subsequent use).",
+          "isSink": "Absence of any read of that variable on every path from the write to the procedure exit (the write reaches no use -- i.e. it is not live-after).",
+          "isBarrier": "Any later read of the variable -- directly, through a taken address/alias, or via a callee out-parameter -- makes it live-after and suppresses the report (Liveness is intraprocedural, so aliasing/escape it cannot model is a common FP source)."
+        }
+      }
+    },
+    "PULSE_UNNECESSARY_COPY": {
+      "rule_id": "PULSE_UNNECESSARY_COPY",
+      "name": "Unnecessary Copy",
+      "description": "A C++ value is copied (copy-constructed) but never modified after the copy, so the copy could be avoided by binding a const reference instead. Reported by Infer's Pulse checker, which tracks copy operations and subsequent (non-)mutation of the copied value.",
+      "query_path": "Pulse (copy / const-refable analysis)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#pulse_unnecessary_copy",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "performance",
+        "cwe_ids": [
+          "CWE-398"
+        ],
+        "checker": "pulse",
+        "category": "Perf regression",
+        "tags": [
+          "performance",
+          "cpp",
+          "copy",
+          "external/cwe/cwe-398"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Unnecessary Copy (performance)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-398",
+            "name": "Indicator of Poor Code Quality",
+            "description": "A non-security code-quality issue: a value is copied but the copy is never mutated, so the copy is wasted work.",
+            "common_consequences": "Performance regression; no security impact.",
+            "potential_mitigations": "Bind a const reference (`const auto& x = ...`) instead of copying, or call folly::copy to mark the copy intentional."
+          }
+        ],
+        "doc_recommendation": "This is a performance advisory, not a vulnerability. Verify the copied value is genuinely never modified after the copy; if it is mutated (or the source is a temporary that must be copied to extend its lifetime), the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, copy/modification tracking)",
+        "query_code": "Pulse records when a value is copy-constructed and whether the copy (and its source) is mutated afterwards. A copy with no subsequent modification is reported as unnecessary.",
+        "taint_config": {
+          "isSource": "A copy construction of a (typically heavy) C++ object, e.g. `T x = other;` where T has a non-trivial copy.",
+          "isSink": "Reaching the end of the copy's live range with no write to the copied object (it is read-only after the copy).",
+          "isBarrier": "Any mutation of the copy after the copy point -- or a need to extend the lifetime of a temporary source -- makes the copy necessary and suppresses the report."
+        }
+      }
+    },
+    "PULSE_UNNECESSARY_COPY_INTERMEDIATE": {
+      "rule_id": "PULSE_UNNECESSARY_COPY_INTERMEDIATE",
+      "name": "Unnecessary Copy Intermediate",
+      "description": "A C++ value is copied into a field or intermediate location but not modified afterwards, where a move would have avoided the copy. Reported by Infer's Pulse checker as a variant of the unnecessary-copy analysis specific to copies into fields/intermediates.",
+      "query_path": "Pulse (copy-into-field / intermediate analysis)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#pulse_unnecessary_copy_intermediate",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "performance",
+        "cwe_ids": [
+          "CWE-398"
+        ],
+        "checker": "pulse",
+        "category": "Perf regression",
+        "tags": [
+          "performance",
+          "cpp",
+          "copy",
+          "move",
+          "external/cwe/cwe-398"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Unnecessary Copy Intermediate (performance)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-398",
+            "name": "Indicator of Poor Code Quality",
+            "description": "A non-security code-quality issue: a value is copied into a field/intermediate but never modified, where a move would suffice.",
+            "common_consequences": "Performance regression; no security impact.",
+            "potential_mitigations": "Move into the field (`std::move`) instead of copying, when the source is no longer needed."
+          }
+        ],
+        "doc_recommendation": "Performance advisory, not a vulnerability. Confirm the source value is not needed after the copy and that the copied target is not later mutated in a way that depends on copy semantics; otherwise the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, copy/modification tracking)",
+        "query_code": "Pulse tracks copies into fields/intermediates and whether the copied value is subsequently modified; an unmodified copy that could be a move is reported.",
+        "taint_config": {
+          "isSource": "A copy of a value into a field or intermediate location (e.g. `field = _step;` copy-constructing into a member).",
+          "isSink": "No modification of the copied value afterwards, with the source value no longer used (so a move was possible).",
+          "isBarrier": "Continued use of the source after the copy (move would be unsafe), or later mutation that needs an independent copy, makes the copy necessary and suppresses the report."
+        }
+      }
+    },
+    "PULSE_CONST_REFABLE": {
+      "rule_id": "PULSE_CONST_REFABLE",
+      "name": "Const Refable Parameter",
+      "description": "A C++ function parameter is passed by value but never modified inside the function, so callers incur an unnecessary copy at every call site; the parameter could be taken by `const &`. Reported by Infer's Pulse checker.",
+      "query_path": "Pulse (const-refable parameter analysis)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#pulse_const_refable",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "performance",
+        "cwe_ids": [
+          "CWE-398"
+        ],
+        "checker": "pulse",
+        "category": "Perf regression",
+        "tags": [
+          "performance",
+          "cpp",
+          "parameter",
+          "const-ref",
+          "external/cwe/cwe-398"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Const Refable Parameter (performance)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-398",
+            "name": "Indicator of Poor Code Quality",
+            "description": "A non-security code-quality issue: a by-value parameter is never modified, so a copy is made at each call site unnecessarily.",
+            "common_consequences": "Per-call-site copy overhead; no security impact.",
+            "potential_mitigations": "Change the parameter type to `const &` so callers pass by reference."
+          }
+        ],
+        "doc_recommendation": "Performance advisory, not a vulnerability. Confirm the parameter is genuinely never modified in the body and that the function does not rely on owning its own copy (e.g. storing it by move); otherwise the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, parameter-modification tracking)",
+        "query_code": "Pulse checks whether a by-value parameter of a copyable type is ever written inside the function. If not, passing it by const reference avoids the per-call copy.",
+        "taint_config": {
+          "isSource": "A function parameter declared by value of a copyable (typically heavy) type.",
+          "isSink": "No modification of that parameter anywhere in the function body (it is effectively read-only).",
+          "isBarrier": "Any write to the parameter, or the function taking ownership (e.g. moving the parameter into storage), means by-value is justified and suppresses the report."
+        }
+      }
+    },
+    "NULL_DEREFERENCE": {
+      "rule_id": "NULL_DEREFERENCE",
+      "name": "Null Dereference (Biabduction)",
+      "description": "A pointer that the analysis determined could be null is dereferenced on a feasible path. This is the classic Infer biabduction/separation-logic null-dereference report (the legacy checker, distinct from Pulse's NULLPTR_DEREFERENCE). The analysis builds bi-abductive procedure summaries and reports when a value that can be null (e.g. an unchecked malloc/lookup result, or a parameter the summary allows to be null) flows to a dereference without an intervening null check.",
+      "query_path": "biabduction (separation-logic null dereference)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#null_dereference",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-476"
+        ],
+        "checker": "biabduction",
+        "category": "Null pointer dereference",
+        "tags": [
+          "memory",
+          "null",
+          "external/cwe/cwe-476"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Null Pointer Dereference",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-476",
+            "name": "NULL Pointer Dereference",
+            "description": "The product dereferences a pointer that it expects to be valid, but is NULL, typically causing a crash or exit.",
+            "common_consequences": "Crash / denial of service; potentially exploitable.",
+            "potential_mitigations": "Null-check allocation and lookup results before dereferencing; ensure non-null on all paths."
+          }
+        ],
+        "doc_recommendation": "Confirm the value the analysis flagged can actually be null at this dereference. Biabduction is interprocedural and can over-assume a callee returns null, or miss a null check it cannot model; if the origin cannot return null here, or a guard exists between origin and dereference, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (biabduction, separation logic)",
+        "query_code": "Biabduction infers pre/post specs per procedure. A spec where a pointer may be null and is dereferenced, applied at a call/use site that does not establish non-nullness, yields NULL_DEREFERENCE.",
+        "taint_config": {
+          "isSource": "Origin of the null value: an unchecked allocator/lookup result, a parameter a biabduction spec permits to be null, or an explicit null assignment.",
+          "isSink": "A dereference of that pointer (`*p`, `p->field`, indexing, or a callee that dereferences it) on a spec/path where it is still null.",
+          "isBarrier": "A null check (`if (p)`, `assert(p)`, early return on null) or a callee that establishes non-nullness between origin and dereference removes the null spec and suppresses the report."
+        }
+      }
+    },
+    "BUFFER_OVERRUN_L1": {
+      "rule_id": "BUFFER_OVERRUN_L1",
+      "name": "Buffer Overrun (L1)",
+      "description": "Inferbo (Infer's buffer-overrun checker) determined that an array/buffer access can be out of bounds. The L1 tier is the highest-confidence buffer-overrun report: the inferred symbolic interval for the index and the buffer size do NOT overlap on a feasible value, so the access is out of bounds for concrete values, not merely for a widened/symbolic envelope. Maps to out-of-bounds read/write (CWE-125/CWE-787).",
+      "query_path": "Inferbo (interval/relational buffer-overrun, confidence tier L1)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#buffer_overrun_l1",
+      "metadata": {
+        "severity": "error",
+        "precision": "high",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-125",
+          "CWE-787"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Buffer overrun",
+        "tags": [
+          "memory",
+          "buffer-overrun",
+          "inferbo",
+          "tier-l1",
+          "external/cwe/cwe-125",
+          "external/cwe/cwe-787"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Buffer Overrun (out-of-bounds access)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-125",
+            "name": "Out-of-bounds Read",
+            "description": "An index or pointer references a buffer location outside the intended bounds, here on a read.",
+            "common_consequences": "Memory disclosure or crash; can aid exploitation.",
+            "potential_mitigations": "Bounds-check the index against the buffer size before access; bound loop counters."
+          }
+        ],
+        "doc_recommendation": "L1 is high-confidence: the index range and buffer size do not overlap. Confirm the actual index/size values at this site; if a bounds check the analysis did not model constrains the index, or the size is larger at runtime than Inferbo assumed, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, symbolic intervals; confidence tier L1 = no overlap)",
+        "query_code": "Inferbo computes a symbolic interval [lo, hi] for each offset and [0, size) for each buffer. An access is reported when index intervals fall outside [0, size). L1 means the index and size ranges are disjoint (definitely out of bounds for some feasible value), the strongest evidence.",
+        "taint_config": {
+          "isSource": "The symbolic value/interval of the index or offset used in the access (derived from constants, loop bounds, parameters, or arithmetic).",
+          "isSink": "An array/pointer access `a[i]` / `*(p+i)` where the index interval can exceed [0, size) of the accessed buffer; L1 = the intervals do not overlap.",
+          "isBarrier": "A bounds check (`if (i < n)`, `assert(i < size)`) or a tighter constant/size the analysis missed narrows the index interval within [0, size) and suppresses the report."
+        }
+      }
+    },
+    "BUFFER_OVERRUN_L2": {
+      "rule_id": "BUFFER_OVERRUN_L2",
+      "name": "Buffer Overrun (L2)",
+      "description": "Inferbo determined that an array/buffer access can be out of bounds, at the L2 confidence tier. L2 is a slightly lower-confidence buffer-overrun report than L1: the index interval and the buffer-size interval overlap only partially (they share boundary/symbolic values), so the overrun depends on which concrete value within the inferred range is taken. Maps to out-of-bounds read/write (CWE-125/CWE-787).",
+      "query_path": "Inferbo (interval/relational buffer-overrun, confidence tier L2)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#buffer_overrun_l2",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-125",
+          "CWE-787"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Buffer overrun",
+        "tags": [
+          "memory",
+          "buffer-overrun",
+          "inferbo",
+          "tier-l2",
+          "external/cwe/cwe-125",
+          "external/cwe/cwe-787"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Buffer Overrun (out-of-bounds access)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-125",
+            "name": "Out-of-bounds Read",
+            "description": "An index or pointer references a buffer location outside the intended bounds.",
+            "common_consequences": "Memory disclosure or crash; can aid exploitation.",
+            "potential_mitigations": "Bounds-check the index against the buffer size before access; bound loop counters."
+          }
+        ],
+        "doc_recommendation": "L2 is medium-confidence: the index and size intervals overlap partially, so the overrun is value-dependent. Confirm whether the index can really reach the out-of-bounds part of its range given surrounding checks/constants; partial-overlap reports are a common Inferbo FP source when a real bound prunes the dangerous values."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, symbolic intervals; confidence tier L2 = partial overlap)",
+        "query_code": "Inferbo computes index and buffer-size intervals. L2 is reported when the index interval extends beyond [0, size) but the intervals still overlap (the safe and unsafe values share the inferred range), so the overrun holds only for part of the range.",
+        "taint_config": {
+          "isSource": "The symbolic interval of the index/offset, where the upper (or lower) bound exceeds the buffer's [0, size) only for part of the range.",
+          "isSink": "An array/pointer access where the index interval partially exceeds [0, size); L2 = partial overlap between index and size ranges.",
+          "isBarrier": "A bounds check or a tighter inferred size that excludes the out-of-bounds tail of the index range narrows it within [0, size) and suppresses the report."
+        }
+      }
+    },
+    "BUFFER_OVERRUN_L3": {
+      "rule_id": "BUFFER_OVERRUN_L3",
+      "name": "Buffer Overrun (L3)",
+      "description": "Inferbo determined that an array/buffer access can be out of bounds, at the L3 confidence tier. L3 is lower-confidence than L1/L2: the index and buffer-size intervals overlap substantially, with the out-of-bounds case lying within a widened/symbolic envelope rather than a definite concrete value. These reports are dominated by interval over-approximation (widening at loops, unknown symbolic sizes). Maps to out-of-bounds read/write (CWE-125/CWE-787).",
+      "query_path": "Inferbo (interval/relational buffer-overrun, confidence tier L3)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#buffer_overrun_l3",
+      "metadata": {
+        "severity": "warning",
+        "precision": "low",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-125",
+          "CWE-787"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Buffer overrun",
+        "tags": [
+          "memory",
+          "buffer-overrun",
+          "inferbo",
+          "tier-l3",
+          "external/cwe/cwe-125",
+          "external/cwe/cwe-787"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Buffer Overrun (out-of-bounds access)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-125",
+            "name": "Out-of-bounds Read",
+            "description": "An index or pointer references a buffer location outside the intended bounds.",
+            "common_consequences": "Memory disclosure or crash; can aid exploitation.",
+            "potential_mitigations": "Bounds-check the index against the buffer size before access; bound loop counters."
+          }
+        ],
+        "doc_recommendation": "L3 is low-confidence: the overrun lies inside a widened/symbolic interval and the index/size ranges overlap heavily. Reports at this tier are frequently false positives caused by Inferbo's interval widening producing an infeasible upper bound; verify with the concrete constants, loop bounds, and any checks the analysis could not model before treating it as a real overrun."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, symbolic intervals; confidence tier L3 = wide overlap / widened bound)",
+        "query_code": "Inferbo reports L3 when the index interval exceeds [0, size) only within a widened or symbolic envelope (e.g. an upper bound produced by loop widening or an unknown symbolic size). The out-of-bounds value is the least certain of the L-tiers.",
+        "taint_config": {
+          "isSource": "The symbolic/widened interval of the index, whose upper bound (often from loop widening or an unknown symbolic size) exceeds the buffer's size.",
+          "isSink": "An array/pointer access where the index's widened interval exceeds [0, size); L3 = heavy overlap, overrun only at the widened extreme.",
+          "isBarrier": "A real bound the analysis failed to propagate (constant size, loop guard, prior `if (i < n)`), or a narrower true size, eliminates the widened out-of-bounds extreme and suppresses the report."
+        }
+      }
+    },
+    "BUFFER_OVERRUN_S2": {
+      "rule_id": "BUFFER_OVERRUN_S2",
+      "name": "Buffer Overrun (S2, symbolic)",
+      "description": "Inferbo determined that an array/buffer access can be out of bounds, where at least one of the index bound or the buffer size is SYMBOLIC (depends on an unknown procedure input rather than a concrete constant). The 'S' tier marks a symbolic/parametric overrun: it is conditionally out of bounds depending on the caller-supplied value, so feasibility hinges on what callers actually pass. Maps to out-of-bounds read/write (CWE-125/CWE-787).",
+      "query_path": "Inferbo (interval/relational buffer-overrun, symbolic tier S2)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#buffer_overrun_s2",
+      "metadata": {
+        "severity": "warning",
+        "precision": "low",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-125",
+          "CWE-787"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Buffer overrun",
+        "tags": [
+          "memory",
+          "buffer-overrun",
+          "inferbo",
+          "tier-s2",
+          "symbolic",
+          "external/cwe/cwe-125",
+          "external/cwe/cwe-787"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Buffer Overrun (symbolic / input-dependent out-of-bounds access)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-125",
+            "name": "Out-of-bounds Read",
+            "description": "An index or pointer references a buffer location outside the intended bounds, where the index/size is symbolic (input-dependent).",
+            "common_consequences": "Memory disclosure or crash; can aid exploitation.",
+            "potential_mitigations": "Validate input-derived indices/sizes against the buffer before access; constrain symbolic inputs at the API boundary."
+          }
+        ],
+        "doc_recommendation": "S2 is a symbolic, input-dependent overrun: it is out of bounds for SOME caller-supplied value the analysis cannot bound. Confirm whether callers can actually supply such a value here; if all real callers pass values that keep the index in bounds (or a precondition the analysis missed constrains them), the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, symbolic intervals; symbolic tier S2 = input-dependent overrun)",
+        "query_code": "Inferbo carries symbolic bounds parameterized by procedure inputs. S2 is reported when the index can exceed [0, size) for some value of a symbolic input (the size and/or index depends on an unknown parameter), i.e. the overrun is conditional on the caller.",
+        "taint_config": {
+          "isSource": "A symbolic index/size derived from a procedure parameter or other unknown input (not a concrete constant).",
+          "isSink": "An array/pointer access where, for some value of the symbolic input, the index exceeds [0, size).",
+          "isBarrier": "A precondition or caller-side guarantee that constrains the symbolic input within bounds (e.g. all callers pass a checked length), or a bounds check inside the procedure, makes the overrun infeasible and suppresses the report."
+        }
+      }
+    },
+    "INTEGER_OVERFLOW_L1": {
+      "rule_id": "INTEGER_OVERFLOW_L1",
+      "name": "Integer Overflow (L1)",
+      "description": "Inferbo determined that an integer arithmetic operation can overflow (or wrap), at the L1 confidence tier. L1 is the highest-confidence integer-overflow report: the inferred operand intervals make the result exceed the type's representable range for a feasible concrete value, not merely a widened envelope. Maps to CWE-190 (Integer Overflow or Wraparound), which matters when the wrapped value is used as a size, index, or bound.",
+      "query_path": "Inferbo (interval integer-overflow, confidence tier L1)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#integer_overflow_l1",
+      "metadata": {
+        "severity": "error",
+        "precision": "high",
+        "kind": "arithmetic-error",
+        "cwe_ids": [
+          "CWE-190"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Integer overflow",
+        "tags": [
+          "arithmetic",
+          "integer-overflow",
+          "inferbo",
+          "tier-l1",
+          "external/cwe/cwe-190"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Integer Overflow",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-190",
+            "name": "Integer Overflow or Wraparound",
+            "description": "A calculation produces a result outside the representable range of the integer type and wraps; the wrapped value can then drive an unsafe size/index/bound.",
+            "common_consequences": "Under-allocation followed by buffer overflow, incorrect logic, crashes; potentially exploitable.",
+            "potential_mitigations": "Range-check operands before arithmetic; use checked/widening arithmetic; reject untrusted operand values that could overflow."
+          }
+        ],
+        "doc_recommendation": "L1 is high-confidence: the operand intervals make the result overflow for a feasible value. Confirm the actual operand ranges; if the operands are bounded by constants or checks the analysis did not model, or the wrapped value is never used in a security-sensitive way, the report may be a benign overflow or a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, symbolic intervals; confidence tier L1 = definite overflow range)",
+        "query_code": "Inferbo computes a symbolic interval for each operand and the arithmetic result. When the result interval exceeds the type's min/max, an overflow is reported. L1 means the overflow holds for a feasible concrete operand value (intervals do not overlap with the safe range only).",
+        "taint_config": {
+          "isSource": "The symbolic intervals of the arithmetic operands (from constants, loop bounds, parameters, or prior arithmetic).",
+          "isSink": "An arithmetic operation (`+`, `*`, `<<`, etc.) whose result interval exceeds the representable range of its integer type; L1 = overflow for a feasible value.",
+          "isBarrier": "A range check on the operands, or tighter constant bounds the analysis missed, keeps the result within range and suppresses the report."
+        }
+      }
+    },
+    "INTEGER_OVERFLOW_L2": {
+      "rule_id": "INTEGER_OVERFLOW_L2",
+      "name": "Integer Overflow (L2)",
+      "description": "Inferbo determined that an integer arithmetic operation can overflow, at the L2 confidence tier. L2 is medium-confidence: the operand/result intervals overlap the type's range only partially, so the overflow depends on which concrete operand values are taken within the inferred range. Maps to CWE-190 (Integer Overflow or Wraparound).",
+      "query_path": "Inferbo (interval integer-overflow, confidence tier L2)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#integer_overflow_l2",
+      "metadata": {
+        "severity": "warning",
+        "precision": "medium",
+        "kind": "arithmetic-error",
+        "cwe_ids": [
+          "CWE-190"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Integer overflow",
+        "tags": [
+          "arithmetic",
+          "integer-overflow",
+          "inferbo",
+          "tier-l2",
+          "external/cwe/cwe-190"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Integer Overflow",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-190",
+            "name": "Integer Overflow or Wraparound",
+            "description": "A calculation can produce a result outside the representable range of the integer type and wrap.",
+            "common_consequences": "Under-allocation, buffer overflow, incorrect logic, crashes.",
+            "potential_mitigations": "Range-check operands before arithmetic; use checked/widening arithmetic; reject untrusted operand values."
+          }
+        ],
+        "doc_recommendation": "L2 is medium-confidence: the result interval exceeds the type range only partially, so the overflow is value-dependent and often hinges on a widened or loosely-bounded operand. Verify the real operand ranges and whether the wrapped value reaches a security-sensitive use; partial-range overflows are a common Inferbo FP source."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, symbolic intervals; confidence tier L2 = partial-range overflow)",
+        "query_code": "Inferbo reports L2 when the arithmetic result interval extends beyond the type's representable range but still overlaps the safe range (overflow holds only for part of the operand range), a weaker signal than L1.",
+        "taint_config": {
+          "isSource": "The symbolic operand intervals where the upper bound only partially exceeds what the result type can hold.",
+          "isSink": "An arithmetic operation whose result interval partially exceeds the type's range; L2 = partial overlap with the safe range.",
+          "isBarrier": "A range check or tighter operand bound that excludes the overflowing tail of the operand range keeps the result in range and suppresses the report."
+        }
+      }
+    },
+    "INFERBO_ALLOC_MAY_BE_BIG": {
+      "rule_id": "INFERBO_ALLOC_MAY_BE_BIG",
+      "name": "Inferbo Allocation May Be Big",
+      "description": "Inferbo determined that the size argument of an allocation (e.g. malloc/calloc/new) can be very large -- its inferred symbolic interval reaches an excessively high upper bound. A huge allocation size, often the product of an unchecked or overflow-prone size computation, can exhaust memory or fail, leading to denial of service. Related to CWE-190 (overflowing size arithmetic) and uncontrolled allocation size.",
+      "query_path": "Inferbo (allocation-size interval check, upper bound)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#inferbo_alloc_may_be_big",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "arithmetic-error",
+        "cwe_ids": [
+          "CWE-190"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Integer overflow",
+        "tags": [
+          "arithmetic",
+          "allocation",
+          "inferbo",
+          "alloc-size",
+          "external/cwe/cwe-190"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Uncontrolled / Overflowing Allocation Size",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-190",
+            "name": "Integer Overflow or Wraparound",
+            "description": "An allocation size, often produced by size arithmetic that may overflow, can become excessively large.",
+            "common_consequences": "Memory exhaustion / failed allocation (denial of service); if the size wrapped, under-allocation and later overflow.",
+            "potential_mitigations": "Validate computed sizes against a sane maximum before allocating; check size arithmetic for overflow; cap untrusted size inputs."
+          }
+        ],
+        "doc_recommendation": "Confirm the allocation size can actually reach the large value Inferbo inferred. If the size is bounded by a constant or check the analysis missed, or the large upper bound is an artifact of interval widening, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, allocation-size interval; large upper bound)",
+        "query_code": "Inferbo tracks the symbolic interval of allocation-size arguments. When the inferred upper bound exceeds a large threshold, INFERBO_ALLOC_MAY_BE_BIG is reported.",
+        "taint_config": {
+          "isSource": "The symbolic interval of the size argument to an allocation call (constant, parameter, or size arithmetic).",
+          "isSink": "The allocation call whose size interval has an excessively large upper bound.",
+          "isBarrier": "A cap/check on the size before allocation, or a tighter true bound the analysis missed, keeps the size small and suppresses the report."
+        }
+      }
+    },
+    "INFERBO_ALLOC_IS_BIG": {
+      "rule_id": "INFERBO_ALLOC_IS_BIG",
+      "name": "Inferbo Allocation Is Big",
+      "description": "Reported as \"Alloc Is Big\" by Infer's bufferoverrun (Inferbo) checker: `malloc` is passed a large constant value (>=10^6). For example, `int n = 1000000; malloc(n);` generates INFERBO_ALLOC_IS_BIG on `malloc(n)`. Action: fix the size argument or make sure it is really needed.",
+      "query_path": "Inferbo (allocation-size interval check, large constant)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#inferbo_alloc_is_big",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "arithmetic-error",
+        "cwe_ids": [
+          "CWE-789"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Allocation size",
+        "tags": [
+          "arithmetic",
+          "allocation",
+          "inferbo",
+          "alloc-size",
+          "external/cwe/cwe-789"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Excessive Allocation Size",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-789",
+            "name": "Memory Allocation with Excessive Size Value",
+            "description": "An allocation is requested with a size that is always very large (>=10^6).",
+            "common_consequences": "The allocation fails or exhausts memory (denial of service).",
+            "potential_mitigations": "Fix the size argument or bound it before allocating."
+          }
+        ],
+        "doc_recommendation": "Check whether the size passed to the allocator can really be that large at run time. If the size the analysis inferred cannot occur on any feasible execution, the report is a false positive; otherwise fix the size argument or make sure it is really needed."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, allocation-size interval; large lower bound)",
+        "query_code": "Inferbo tracks the symbolic interval of allocation-size arguments. When the whole interval is at or above the large-allocation threshold (10^6), i.e. the size is certainly big, INFERBO_ALLOC_IS_BIG is reported; when only the upper bound is large, INFERBO_ALLOC_MAY_BE_BIG is reported instead.",
+        "taint_config": {
+          "isSource": "The symbolic interval of the size argument to an allocation call (constant, parameter, or size arithmetic).",
+          "isSink": "The allocation call whose size interval lies entirely at or above 10^6.",
+          "isBarrier": "A smaller size, or a bound/check on the size that the analysis can see, keeps the size below the threshold and suppresses the report."
+        }
+      }
+    },
+    "INFERBO_ALLOC_MAY_BE_NEGATIVE": {
+      "rule_id": "INFERBO_ALLOC_MAY_BE_NEGATIVE",
+      "name": "Inferbo Allocation May Be Negative",
+      "description": "Inferbo determined that the size argument of an allocation can be negative -- its inferred symbolic interval includes values below zero. A negative size passed to an allocator is converted to a huge unsigned value (or fails), typically the result of unchecked subtraction or signed/unsigned confusion. Related to CWE-190 (overflow/wraparound in the size computation).",
+      "query_path": "Inferbo (allocation-size interval check, lower bound)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#inferbo_alloc_may_be_negative",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "arithmetic-error",
+        "cwe_ids": [
+          "CWE-190"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Integer overflow",
+        "tags": [
+          "arithmetic",
+          "allocation",
+          "inferbo",
+          "alloc-size",
+          "negative",
+          "external/cwe/cwe-190"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Negative / Wraparound Allocation Size",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-190",
+            "name": "Integer Overflow or Wraparound",
+            "description": "An allocation size can be negative (e.g. from unchecked subtraction or signed/unsigned confusion); converted to size_t it becomes huge.",
+            "common_consequences": "Failed or huge allocation, under-allocation and later overflow; denial of service or memory corruption.",
+            "potential_mitigations": "Validate that computed sizes are non-negative before allocating; avoid unchecked subtraction in size arithmetic; use unsigned types with care."
+          }
+        ],
+        "doc_recommendation": "Confirm the size can actually be negative here. If a check guarantees non-negativity, or the negative lower bound is an interval-widening artifact, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, allocation-size interval; negative lower bound)",
+        "query_code": "Inferbo tracks the symbolic interval of allocation-size arguments. When the inferred lower bound is below zero, INFERBO_ALLOC_MAY_BE_NEGATIVE is reported.",
+        "taint_config": {
+          "isSource": "The symbolic interval of the size argument to an allocation call, whose lower bound can be negative (e.g. from a subtraction).",
+          "isSink": "The allocation call whose size interval includes negative values.",
+          "isBarrier": "A non-negativity check before allocation, or a tighter true lower bound the analysis missed, removes the negative range and suppresses the report."
+        }
+      }
+    },
+    "PULSE_UNNECESSARY_COPY_ASSIGNMENT": {
+      "rule_id": "PULSE_UNNECESSARY_COPY_ASSIGNMENT",
+      "name": "Unnecessary Copy Assignment",
+      "description": "A C++ value is copied via copy-ASSIGNMENT (operator=) but never modified afterwards, so the copy could be avoided (e.g. by binding a const reference or moving). Reported by Infer's Pulse checker as the assignment-operator variant of the unnecessary-copy analysis (sibling of PULSE_UNNECESSARY_COPY, which covers copy-construction). Code-quality / performance, not a security vulnerability.",
+      "query_path": "Pulse (copy-assignment / const-refable analysis)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#pulse_unnecessary_copy_assignment",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "performance",
+        "cwe_ids": [
+          "CWE-398"
+        ],
+        "checker": "pulse",
+        "category": "Perf regression",
+        "tags": [
+          "performance",
+          "cpp",
+          "copy",
+          "assignment",
+          "external/cwe/cwe-398"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Unnecessary Copy Assignment (performance)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-398",
+            "name": "Indicator of Poor Code Quality",
+            "description": "A non-security code-quality issue: a value is copy-assigned but never modified afterwards, so the copy is wasted work.",
+            "common_consequences": "Performance regression; no security impact.",
+            "potential_mitigations": "Bind a const reference, or move-assign (`std::move`) when the source is no longer needed, instead of copy-assigning."
+          }
+        ],
+        "doc_recommendation": "Performance advisory, not a vulnerability. Confirm the copy-assigned value is genuinely never modified after the assignment; if it is mutated later, or the source must be retained, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, copy/modification tracking)",
+        "query_code": "Pulse records copy-assignments (operator=) and whether the assigned-to value is subsequently modified. An unmodified copy-assignment that could be a const reference or a move is reported.",
+        "taint_config": {
+          "isSource": "A copy-assignment of a (typically heavy) C++ object via operator= (`x = other;` where x already exists).",
+          "isSink": "Reaching the end of the copy's live range with no write to the assigned-to object (read-only after the assignment).",
+          "isBarrier": "Any later mutation of the assigned-to value, or a need to keep the source, makes the copy necessary and suppresses the report."
+        }
+      }
+    },
+    "INFERBO_ALLOC_IS_ZERO": {
+      "rule_id": "INFERBO_ALLOC_IS_ZERO",
+      "name": "Inferbo Allocation Is Zero",
+      "description": "Inferbo determined that the size argument of an allocation can be zero -- its inferred symbolic interval includes 0. A zero-size allocation yields a buffer with no usable storage (malloc(0) may return NULL or a non-dereferenceable pointer), so any subsequent element access is out of bounds. Typically from an empty input, an unchecked length, or a subtraction that collapses to 0. Related to CWE-131 (incorrect buffer-size calculation) with an out-of-bounds consequence (CWE-125/787).",
+      "query_path": "Inferbo (allocation-size interval check, zero in interval)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#inferbo_alloc_is_zero",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-131",
+          "CWE-787"
+        ],
+        "checker": "bufferoverrun",
+        "category": "Integer overflow",
+        "tags": [
+          "arithmetic",
+          "allocation",
+          "inferbo",
+          "alloc-size",
+          "zero",
+          "external/cwe/cwe-131",
+          "external/cwe/cwe-787"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Zero-size Allocation",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-131",
+            "name": "Incorrect Calculation of Buffer Size",
+            "description": "An allocation size can evaluate to zero (empty input or a subtraction reaching 0), producing a buffer with no usable capacity.",
+            "common_consequences": "A zero-length buffer whose subsequent access is out of bounds; possible NULL deref or under-allocation then overflow.",
+            "potential_mitigations": "Reject or special-case zero/empty sizes before allocating; require a strictly positive size when elements will be written."
+          }
+        ],
+        "doc_recommendation": "Confirm the size can actually be zero here. If a prior check guarantees a positive size, or the zero is interval over-approximation, it is a false positive; otherwise a zero-size buffer followed by any access is a real out-of-bounds."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Inferbo, allocation-size interval; zero in interval)",
+        "query_code": "Inferbo tracks the symbolic interval of allocation-size arguments; when that interval includes 0 (size can be exactly zero), INFERBO_ALLOC_IS_ZERO is reported.",
+        "taint_config": {
+          "isSource": "The symbolic interval of the size argument to an allocation call, which can be zero (empty length / subtraction reaching 0).",
+          "isSink": "The allocation call whose size interval includes 0, producing a zero-capacity buffer.",
+          "isBarrier": "A strictly-positive-size check before allocation, or a tighter true lower bound the analysis missed, removes the zero case and suppresses the report."
+        }
+      }
+    },
+    "LOCK_CONSISTENCY_VIOLATION": {
+      "rule_id": "LOCK_CONSISTENCY_VIOLATION",
+      "name": "Lock Consistency Violation",
+      "description": "RacerD found a field (or other memory location) that the code sometimes accesses while holding a lock and sometimes accesses without one, where at least one of the accesses is a write. Because the locked accesses show the authors meant the location to be guarded, the unguarded access can interleave with the guarded one on another thread. Related to CWE-362 (race condition).",
+      "query_path": "RacerD (lock-consistency check over field accesses)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#lock_consistency_violation",
+      "metadata": {
+        "severity": "warning",
+        "precision": "medium",
+        "kind": "concurrency",
+        "cwe_ids": [
+          "CWE-362"
+        ],
+        "checker": "racerd",
+        "category": "Concurrency",
+        "tags": [
+          "concurrency",
+          "racerd",
+          "lock",
+          "data-race",
+          "external/cwe/cwe-362"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Inconsistent Locking (Data Race)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-362",
+            "name": "Concurrent Execution using Shared Resource with Improper Synchronization ('Race Condition')",
+            "description": "A shared location is written under a lock on one path and read or written without that lock on another, so concurrent executions can observe or produce inconsistent values.",
+            "common_consequences": "Torn or stale reads, lost writes, and state that violates the invariants the lock was meant to keep.",
+            "potential_mitigations": "Take the same lock on every access to the location, or document and enforce that the unlocked access can only run when no other thread can touch it."
+          }
+        ],
+        "doc_recommendation": "Check whether the two accesses can really run on different threads at the same time. If the unlocked access only happens before the object is shared, after other threads have stopped, or on a single thread by design, or if the value is accessed atomically, it is a false positive; if two threads can reach both accesses concurrently, the race is real."
+      },
+      "mechanism": {
+        "analysis_type": "compositional lock-set analysis (RacerD)",
+        "query_code": "RacerD summarises, per procedure, which memory locations are read and written and which locks are held at each access; it reports LOCK_CONSISTENCY_VIOLATION when a location has a write under a lock and another access to it without that lock in code that may run concurrently.",
+        "taint_config": {
+          "isSource": "An access to a shared location performed while a lock is held, which marks the location as lock-protected.",
+          "isSink": "Another read or write of the same location reached without holding that lock.",
+          "isBarrier": "Holding the same lock at the second access, the location being thread-local or not yet shared, or an atomic access removes the race and suppresses the report."
+        }
+      }
+    },
+    "USE_AFTER_DELETE": {
+      "rule_id": "USE_AFTER_DELETE",
+      "name": "Use After Delete",
+      "description": "An address whose object was destroyed by a C++ `delete` (or `delete[]`) is accessed afterwards. Reported by Infer's Pulse checker, which marks the address as invalidated at the delete and reports a later access through any alias of it.",
+      "query_path": "Pulse (invalidation tracking, delete)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#use_after_delete",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-416"
+        ],
+        "checker": "pulse",
+        "category": "Memory error",
+        "tags": [
+          "memory",
+          "cpp",
+          "delete",
+          "dangling",
+          "external/cwe/cwe-416"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Use After Delete",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-416",
+            "name": "Use After Free",
+            "description": "The program uses an object through a pointer or reference after the object was deleted.",
+            "common_consequences": "Undefined behavior: stale reads, heap corruption, crashes, potential exploitation.",
+            "potential_mitigations": "Do not use an object after deleting it; prefer owning smart pointers so ownership and lifetime are explicit."
+          }
+        ],
+        "doc_recommendation": "Check whether the deleted object and the accessed object are really the same on a feasible path. If the pointer is reassigned to a live object before the access, the delete only happens on a path that does not reach the access, or ownership was transferred so the delete never runs, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, lifetime/invalidation tracking)",
+        "query_code": "Pulse records an invalidation when `delete` is applied to an abstract address, including deletes inside callees summarised by Pulse, and reports an access to that address afterwards.",
+        "taint_config": {
+          "isSource": "A `delete`/`delete[]` that ends the lifetime of the object at an address.",
+          "isSink": "A later read, write or call through a pointer or reference aliasing that address.",
+          "isBarrier": "Reassigning the pointer to a live object, or a path condition that separates the delete from the access, removes the report."
+        }
+      }
+    },
+    "STACK_VARIABLE_ADDRESS_ESCAPE": {
+      "rule_id": "STACK_VARIABLE_ADDRESS_ESCAPE",
+      "name": "Stack Variable Address Escape",
+      "description": "The address of a local (stack) variable is stored somewhere that outlives the function, such as a global, a heap object, or a location reachable from the caller, or is returned. Once the function returns, that address points to reused stack memory. Reported by Infer's Pulse checker.",
+      "query_path": "Pulse (stack address escape check at function exit)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#stack_variable_address_escape",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-562"
+        ],
+        "checker": "pulse",
+        "category": "Memory error",
+        "tags": [
+          "memory",
+          "stack",
+          "dangling",
+          "external/cwe/cwe-562"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Stack Address Escape",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-562",
+            "name": "Return of Stack Variable Address",
+            "description": "A pointer to a local variable remains reachable after the function that owns the variable has returned.",
+            "common_consequences": "Later uses read or overwrite unrelated stack data; crashes or corrupted state.",
+            "potential_mitigations": "Keep stack addresses within the function's lifetime, or copy the data / allocate it with a longer lifetime."
+          }
+        ],
+        "doc_recommendation": "Check whether the escaped address can really be used after the function returns. If the stored pointer is always overwritten or cleared before return, or the storing location is itself local to the call, it is a false positive; if a caller or another thread can still read it, the report is real."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, reachability of stack addresses at exit)",
+        "query_code": "At the end of a procedure Pulse checks whether any address of the procedure's own stack frame is still reachable from globals, the return value or the caller-visible memory, and reports it.",
+        "taint_config": {
+          "isSource": "Taking the address of a local variable.",
+          "isSink": "The address remaining reachable from memory that survives the function (global, heap, out-parameter, return value) at function exit.",
+          "isBarrier": "Clearing or overwriting the stored pointer before returning removes the report."
+        }
+      }
+    },
+    "STATIC_INITIALIZATION_ORDER_FIASCO": {
+      "rule_id": "STATIC_INITIALIZATION_ORDER_FIASCO",
+      "name": "Static Initialization Order Fiasco",
+      "description": "During the dynamic initialization of a global or static object in one translation unit, code reads a global object defined in another translation unit. C++ leaves the initialization order across translation units unspecified, so the read may see an object that is not constructed yet.",
+      "query_path": "SIOF checker (global initializer dependencies across translation units)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#static_initialization_order_fiasco",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "initialization",
+        "cwe_ids": [
+          "CWE-665"
+        ],
+        "checker": "siof",
+        "category": "Initialization",
+        "tags": [
+          "cpp",
+          "static-init",
+          "globals",
+          "external/cwe/cwe-665"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Static Initialization Order Dependency",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-665",
+            "name": "Improper Initialization",
+            "description": "A global's initializer depends on another global from a different translation unit whose initialization may not have happened yet.",
+            "common_consequences": "Use of zero-initialized or partially constructed objects at start-up; wrong values or crashes before main.",
+            "potential_mitigations": "Use function-local statics (construct on first use), constexpr/constinit initialization, or remove the cross-unit dependency."
+          }
+        ],
+        "doc_recommendation": "Check whether the global that is read actually needs dynamic initialization and is defined in another translation unit. If it is constant-initialized (constexpr, literal, zero-initialized POD), defined in the same translation unit before the reader, or accessed through a construct-on-first-use function, it is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "interprocedural dependency analysis of global initializers",
+        "query_code": "The checker computes, for each global's initializer, the globals of other translation units it may read (directly or through calls) and reports reads of globals that require dynamic initialization.",
+        "taint_config": {
+          "isSource": "The dynamic initializer of a global or static object.",
+          "isSink": "A read of a global from another translation unit that has its own dynamic initializer.",
+          "isBarrier": "Constant initialization of the read global, or access through a function-local static, removes the dependency."
+        }
+      }
+    },
+    "OPTIONAL_EMPTY_ACCESS": {
+      "rule_id": "OPTIONAL_EMPTY_ACCESS",
+      "name": "Optional Empty Access",
+      "description": "The value of an optional (e.g. `std::optional`, `folly::Optional`) is accessed with `*`, `->` or `value()` on a path where the optional may be empty. Reported by Infer's Pulse checker, which tracks whether optionals have been assigned a value or checked with `has_value()`.",
+      "query_path": "Pulse (optional emptiness tracking)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#optional_empty_access",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "memory-error",
+        "cwe_ids": [
+          "CWE-758"
+        ],
+        "checker": "pulse",
+        "category": "Runtime exception",
+        "tags": [
+          "cpp",
+          "optional",
+          "external/cwe/cwe-758"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Empty Optional Access",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-758",
+            "name": "Reliance on Undefined, Unspecified, or Implementation-Defined Behavior",
+            "description": "Reading the contained value of an empty optional relies on behavior the standard leaves undefined (`*`/`->`) or turns into an exception (`value()`).",
+            "common_consequences": "Garbage reads, crashes, or an unexpected `bad_optional_access` exception.",
+            "potential_mitigations": "Check `has_value()` (or compare against `std::nullopt`) before accessing, or use `value_or`."
+          }
+        ],
+        "doc_recommendation": "Check whether the optional can really be empty at the access. If an earlier check, assignment or a callee guarantees it holds a value (including invariants the analysis cannot see), it is a false positive; otherwise the empty access is real."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, optional state tracking)",
+        "query_code": "Pulse models optional types as either holding a value or empty, updates the state on construction, assignment, reset and has_value checks, and reports a value access on a state that may be empty.",
+        "taint_config": {
+          "isSource": "An optional that is default-constructed, reset, or returned without a value on some path.",
+          "isSink": "Dereferencing or calling value() on that optional.",
+          "isBarrier": "A has_value()/bool check or an assignment of a value before the access removes the report."
+        }
+      }
+    },
+    "PULSE_UNNECESSARY_COPY_MOVABLE": {
+      "rule_id": "PULSE_UNNECESSARY_COPY_MOVABLE",
+      "name": "Unnecessary Copy Movable",
+      "description": "A C++ performance advisory from Infer's Pulse checker: a value is copied into a function argument or field where it could have been moved, because the source is not used after the copy. The extra copy costs time and memory but does not change behaviour.",
+      "query_path": "Pulse (copy / move tracking)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#pulse_unnecessary_copy_movable",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "performance",
+        "cwe_ids": [
+          "CWE-398"
+        ],
+        "checker": "pulse",
+        "category": "Perf regression",
+        "tags": [
+          "performance",
+          "cpp",
+          "copy",
+          "external/cwe/cwe-398"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Unnecessary Copy (performance)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-398",
+            "name": "Indicator of Poor Code Quality",
+            "description": "A non-security code-quality issue: an avoidable copy of a C++ value.",
+            "common_consequences": "Performance regression; no security impact.",
+            "potential_mitigations": "Use std::move or a reference when the source is not needed afterwards."
+          }
+        ],
+        "doc_recommendation": "This is a performance advisory, not a vulnerability. Verify the source really is unused after the copy; if it is used later, or the copy is needed for lifetime or ownership reasons, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, copy/use tracking)",
+        "query_code": "Pulse records copy constructions and whether the source value is used afterwards; a copy whose source is dead after the copy is reported as movable.",
+        "taint_config": {
+          "isSource": "A copy construction of a C++ value.",
+          "isSink": "The copy flowing into an argument or field while the source is never used again.",
+          "isBarrier": "A later use of the source value, or a type without a cheaper move, removes the report."
+        }
+      }
+    },
+    "PULSE_UNNECESSARY_COPY_OPTIONAL": {
+      "rule_id": "PULSE_UNNECESSARY_COPY_OPTIONAL",
+      "name": "Unnecessary Copy Optional",
+      "description": "A C++ performance advisory from Infer's Pulse checker: a value is copied into an optional wrapper although the original could have been moved or referenced, because the copy is never modified. The extra copy costs time and memory but does not change behaviour.",
+      "query_path": "Pulse (copy / move tracking)",
+      "doc_path": "https://fbinfer.com/docs/all-issue-types#pulse_unnecessary_copy_optional",
+      "metadata": {
+        "severity": "error",
+        "precision": "medium",
+        "kind": "performance",
+        "cwe_ids": [
+          "CWE-398"
+        ],
+        "checker": "pulse",
+        "category": "Perf regression",
+        "tags": [
+          "performance",
+          "cpp",
+          "copy",
+          "external/cwe/cwe-398"
+        ]
+      },
+      "intention": {
+        "vulnerability_type": "Unnecessary Copy (performance)",
+        "cwe_details": [
+          {
+            "cwe_id": "CWE-398",
+            "name": "Indicator of Poor Code Quality",
+            "description": "A non-security code-quality issue: an avoidable copy of a C++ value.",
+            "common_consequences": "Performance regression; no security impact.",
+            "potential_mitigations": "Use std::move or a reference when the source is not needed afterwards."
+          }
+        ],
+        "doc_recommendation": "This is a performance advisory, not a vulnerability. Verify the source really is unused after the copy; if it is used later, or the copy is needed for lifetime or ownership reasons, the report is a false positive."
+      },
+      "mechanism": {
+        "analysis_type": "abstract-interpretation (Pulse, copy-into-optional tracking)",
+        "query_code": "Pulse records copy constructions of a value into an optional wrapper (e.g. constructing or assigning a std::optional/folly::Optional from an lvalue) and whether the copy is modified afterwards; a copy into an optional that is never mutated, where the source could have been moved or referenced, is reported.",
+        "taint_config": {
+          "isSource": "A C++ value that is copied into an optional wrapper.",
+          "isSink": "The optional holding the copy, which is never modified afterwards while the source could have been moved or referenced.",
+          "isBarrier": "A later modification of the optional's value, or a later use of the source that requires keeping it, removes the report."
+        }
+      }
+    }
+  }
+}

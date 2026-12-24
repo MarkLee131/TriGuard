@@ -1,0 +1,62 @@
+# TriGuard Configuration for Full BenchmarkJava CodeQL Evaluation
+# ================================================================
+
+profile: benchmark_java_codeql_full_deepseek
+
+# Project Configuration
+project:
+  root: ../evaluation/BenchmarkJava
+
+# Rules Configuration
+rules:
+  codeql_rules_path: ../tools-data/codeql/codeql-java-rules-full.json
+  codeql_packages_dir: ~/.codeql/packages
+
+# SAST Tool Configuration
+sast_tool:
+  name: codeql
+  version: ""
+  result_file: ../evaluation/BenchmarkJava/results/Benchmark_1.2-codeql_java-security-extended.sarif
+  result_format: sarif
+  rules_knowledge_base: ../tools-data/codeql/codeql-java-rules-full.json
+
+# Ground Truth Configuration
+ground_truth:
+  file: ../evaluation/BenchmarkJava/expectedresults-1.2.csv
+  format: csv
+  csv_columns:
+    test_name: 0
+    category: 1
+    is_real_vuln: 2
+    cwe: 3
+
+# Analysis Configuration
+analysis:
+  max_iterations: 31  # a tool-call budget of k = 50 per checking phase
+  verbose: false
+
+# Sampling Configuration - Full evaluation (no sampling)
+sampling:
+  size: null  # null = evaluate all
+  seed: 42
+  strategy: random
+  vuln_type: null
+  fps_only: false
+  tps_only: false
+
+# Output Configuration
+output:
+  dir: ../results/cross_model/deepseek
+  trace: true
+  formats:
+    - json
+    - csv
+    - txt
+
+# LLM Configuration
+llm:
+  provider: deepseek
+  model: deepseek-v4-flash
+  api_key_env: DEEPSEEK_API_KEY
+  # The reported run used temperature 0.1. max_tokens unset: provider default.
+  temperature: 0.1

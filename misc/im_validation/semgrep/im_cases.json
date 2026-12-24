@@ -1,0 +1,159 @@
+{
+ "tool": "semgrep",
+ "cases": [
+  {
+   "rule_id": "go/lang/security/injection/tainted-url-host.tainted-url-host [c4611ad]",
+   "expected": "inconsistent",
+   "kind": "defect",
+   "intent": "message: A request was found to be crafted from user-input `$REQUEST`. This can\n  lead to Server-Side Request Forgery (SSRF) vulnerabilities, potentially\n  exposing sensitive data. It is recommend where possible to not allow\n  user-input to craft the base request, but to be treated as part of the\n  path or query parameter. When user-input is necessary to craft the\n  request, it is recommended to follow OWASP best practices to prevent\n  abuse, including using an allowlist.\nmetadata:\n  cwe:\n    - \"CWE-918: Server-Side Request Forgery (SSRF)\"\n  owasp:\n    - A10:2021 - Server-Side Request Forgery (SSRF)\n  references:\n    - https://goteleport.com/blog/ssrf-attacks/\n  category: security\n  confidence: HIGH\n  impact: MEDIUM\n  likelihood: MEDIUM\n",
+   "mechanism": "languages:\n  - go\noptions:\n  interfile: true\nmode: taint\npattern-sources:\n  - label: INPUT\n    patterns:\n      - pattern-either:\n          - pattern: |\n              ($REQUEST : *http.Request).$ANYTHING\n          - pattern: |\n              ($REQUEST : http.Request).$ANYTHING\n      - metavariable-regex:\n          metavariable: $ANYTHING\n          regex: ^(BasicAuth|Body|Cookie|Cookies|Form|FormValue|GetBody|Host|MultipartReader|ParseForm|ParseMultipartForm|PostForm|PostFormValue|Referer|RequestURI|Trailer|TransferEncoding|UserAgent|URL)$\n  - label: CLEAN\n    requires: INPUT\n    patterns:\n      - pattern-either:\n          - pattern: |\n              \"$URLSTR\" + $INPUT\n          - patterns:\n              - pattern-either:\n                  - pattern: fmt.Fprintf($F, \"$URLSTR\", $INPUT, ...)\n                  - pattern: fmt.Sprintf(\"$URLSTR\", $INPUT, ...)\n                  - pattern: fmt.Printf(\"$URLSTR\", $INPUT, ...)\n      - metavariable-regex:\n          metavariable: $URLSTR\n          regex: .*//[a-zA-Z0-10]+\\..*\npattern-sinks:\n  - requires: INPUT and not CLEAN\n    patterns:\n      - pattern-either:\n          - patterns:\n              - pattern-either:\n                  - patterns:\n                      - pattern-inside: |\n                          $CLIENT := &http.Client{...}\n                          ...\n                      - pattern: $CLIENT.$METHOD($URL, ...)\n                  - pattern: http.$METHOD($URL, ...)\n              - metavariable-regex:\n                  metavariable: $METHOD\n                  regex: ^(Get|Head|Post|PostForm)$\n          - pattern: http.Redirect($W, $REQ, $URL, ...)\n          - patterns:\n              - pattern: |\n                  http.NewRequest(\"$METHOD\", $URL, ...)\n              - metavariable-regex:\n                  metavariable: $METHOD\n                  regex: ^(GET|HEAD|POST|POSTFORM)$\n      - focus-metavariable: $URL\n",
+   "provenance": {
+    "commit": "c4611ad2ea435b9e40cb2f6716c76d66bf00da88",
+    "parent": "95d0f0e228efb9f5a2ef451b1efd2f4e293cfd1f",
+    "doc_path": "go/lang/security/injection/tainted-url-host.yaml",
+    "impl_path": "go/lang/security/injection/tainted-url-host.yaml",
+    "fix_url": "https://github.com/semgrep/semgrep-rules/commit/c4611ad2ea435b9e40cb2f6716c76d66bf00da88"
+   }
+  },
+  {
+   "rule_id": "third-party-action-not-pinned-to-commit-sha [6f9c68d]",
+   "expected": "inconsistent",
+   "kind": "defect",
+   "intent": "message: >-\n  An action sourced from a third-party repository on GitHub is not pinned\n  to a full length commit SHA. Pinning an action to a full length commit SHA\n  is currently the only way to use an action as an immutable release. Pinning\n  to a particular SHA helps mitigate the risk of a bad actor adding a backdoor\n  to the action's repository, as they would need to generate a SHA-1 collision\n  for a valid Git object payload.\nmetadata:\n  cwe:\n    - \"CWE-1357: Reliance on Insufficiently Trustworthy Component\"\n    - \"CWE-353: Missing Support for Integrity Check\"\n  owasp: A06:2021 - Vulnerable and Outdated Components\n  references:\n    - https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components\n    - https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions\n  category: security\n  likelihood: LOW\n  impact: LOW\n  confidence: HIGH\n",
+   "mechanism": "patterns:\n  - pattern-inside: \"{steps: ...}\"\n  - pattern: |\n      uses: \"$USES\"\n  - metavariable-pattern:\n      metavariable: $USES\n      language: generic\n      patterns:\n        # Locally-defined action\n        - pattern-not-regex: \"^[.]/\"\n        # GitHub-owned action\n        - pattern-not-regex: \"^actions/\"\n        # Action with pinned commit SHA\n        - pattern-not-regex: \"@[0-9a-f]{40}$\"\n        # Docker action with pinned image digest\n        - pattern-not-regex: \"^docker://.*@sha256:[0-9a-f]{64}$\"\nlanguages:\n  - yaml\n",
+   "provenance": {
+    "commit": "6f9c68d9552155767405700f5211d6756ebaf54d",
+    "parent": "bebb7f1b6f82bfc4ab51ff142de850948ab367d7",
+    "doc_path": "yaml/github-actions/security/third-party-action-not-pinned-to-commit-sha.yml",
+    "impl_path": "yaml/github-actions/security/third-party-action-not-pinned-to-commit-sha.yml",
+    "fix_url": "https://github.com/semgrep/semgrep-rules/commit/6f9c68d9552155767405700f5211d6756ebaf54d"
+   }
+  },
+  {
+   "rule_id": "java/aws-lambda/security/tainted-sql-string.tainted-sql-string",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: >-\n  Detected user input used to manually construct a SQL string. This is usually\n  bad practice because manual construction could accidentally result in a SQL\n  injection. An attacker could use a SQL injection to steal or modify contents\n  of the database. Instead, use a parameterized query which is available\n  by default in most database engines. Alternatively, consider using an\n  object-relational mapper (ORM) such as Sequelize which will protect your queries.\nmetadata:\n  references:\n  - https://owasp.org/www-community/attacks/SQL_Injection\n  category: security\n  owasp:\n  - A01:2017 - Injection\n  - A03:2021 - Injection\n  - A05:2025 - Injection\n  cwe:\n  - \"CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\"\n  likelihood: MEDIUM\n  impact: HIGH\n  confidence: MEDIUM\n",
+   "mechanism": "languages: [java]\noptions:\n  interfile: true\nmode: taint\npattern-sources:\n- patterns:\n  - focus-metavariable: $EVENT\n  - pattern-either:\n    - pattern: |\n        $HANDLERTYPE $HANDLER($TYPE $EVENT, com.amazonaws.services.lambda.runtime.Context $CONTEXT) {\n          ...\n        }\n    - pattern: |\n        $HANDLERTYPE $HANDLER(InputStream $EVENT, OutputStream $OUT, com.amazonaws.services.lambda.runtime.Context $CONTEXT) {\n          ...\n        }\npattern-sinks:\n- patterns:\n  - pattern-either:\n    - pattern: |\n        \"$SQLSTR\" + ...\n    - pattern: |\n        \"$SQLSTR\".concat(...)\n    - patterns:\n      - pattern-inside: |\n          StringBuilder $SB = new StringBuilder(\"$SQLSTR\");\n          ...\n      - pattern: $SB.append(...)\n    - patterns:\n      - pattern-inside: |\n          $VAR = \"$SQLSTR\";\n          ...\n      - pattern: $VAR += ...\n    - pattern: String.format(\"$SQLSTR\", ...)\n  - metavariable-regex:\n      metavariable: $SQLSTR\n      regex: (?i)(select|delete|insert|create|update|alter|drop)\\b\n  - pattern-not-inside: |\n      System.out.$PRINTLN(...)\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "java/aws-lambda/security/tainted-sql-string.yaml",
+    "impl_path": "java/aws-lambda/security/tainted-sql-string.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "java/lang/security/audit/md5-used-as-password.md5-used-as-password",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: >-\n  It looks like MD5 is used as a password hash. MD5 is not considered a\n  secure password hash because it can be cracked by an attacker in a short\n  amount of time. Use a suitable password hashing function such as PBKDF2 or bcrypt.\n  You can use `javax.crypto.SecretKeyFactory` with `SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA1\")`\n  or, if using Spring, `org.springframework.security.crypto.bcrypt`.\nmetadata:\n  category: security\n  references:\n  - https://tools.ietf.org/id/draft-lvelvindron-tls-md5-sha1-deprecate-01.html\n  - https://github.com/returntocorp/semgrep-rules/issues/1609\n  - https://docs.oracle.com/javase/7/docs/technotes/guides/security/StandardNames.html#SecretKeyFactory\n  - https://docs.spring.io/spring-security/site/docs/current/api/org/springframework/security/crypto/bcrypt/BCryptPasswordEncoder.html\n  owasp:\n  - A03:2017 - Sensitive Data Exposure\n  - A02:2021 - Cryptographic Failures\n  - A04:2025 - Cryptographic Failures\n  cwe:\n  - 'CWE-327: Use of a Broken or Risky Cryptographic Algorithm'\n  likelihood: HIGH\n  impact: MEDIUM\n  confidence: MEDIUM\n",
+   "mechanism": "languages: [java]\nmode: taint\npattern-sources:\n- patterns:\n  - pattern-inside: |\n      $TYPE $MD = MessageDigest.getInstance(\"MD5\");\n      ...\n  - pattern: $MD.digest(...);\npattern-sinks:\n- patterns:\n  - pattern: $MODEL.$METHOD(...);\n  - metavariable-regex:\n      metavariable: $METHOD\n      regex: (?i)(.*password.*)\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "java/lang/security/audit/md5-used-as-password.yaml",
+    "impl_path": "java/lang/security/audit/md5-used-as-password.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "documentbuilderfactory-disallow-doctype-decl-missing",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: DOCTYPE declarations are enabled for this DocumentBuilderFactory. This\n  is vulnerable to XML external entity attacks. Disable this by setting the\n  feature \"http://apache.org/xml/features/disallow-doctype-decl\" to true.\n  Alternatively, allow DOCTYPE declarations and only prohibit external\n  entities declarations. This can be done by setting the features\n  \"http://xml.org/sax/features/external-general-entities\" and\n  \"http://xml.org/sax/features/external-parameter-entities\" to false.\nmetadata:\n  cwe:\n    - \"CWE-611: Improper Restriction of XML External Entity Reference\"\n  owasp:\n    - A04:2017 - XML External Entities (XXE)\n    - A05:2021 - Security Misconfiguration\n    - A02:2025 - Security Misconfiguration\n  references:\n    - https://semgrep.dev/blog/2022/xml-security-in-java\n    - https://semgrep.dev/docs/cheat-sheets/java-xxe/\n    - https://blog.sonarsource.com/secure-xml-processor\n    - https://xerces.apache.org/xerces2-j/features.html\n  category: security\n  likelihood: LOW\n  impact: HIGH\n  confidence: HIGH\n",
+   "mechanism": "mode: taint\npattern-sources:\n  - by-side-effect: true\n    patterns:\n      - pattern-either:\n          - pattern: |\n              $FACTORY = DocumentBuilderFactory.newInstance();\n          - patterns:\n              - pattern: $FACTORY\n              - pattern-inside: |\n                  class $C {\n                    ...\n                    $V $FACTORY = DocumentBuilderFactory.newInstance();\n                    ...\n                  }\n              - pattern-not-inside: >\n                  class $C {\n                    ...\n                    $V $FACTORY = DocumentBuilderFactory.newInstance();\n                    static {\n                      ...\n                      $FACTORY.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);\n                      ...\n                    }\n                    ...\n                  }\n              - pattern-not-inside: >\n                  class $C {\n                    ...\n                    $V $FACTORY = DocumentBuilderFactory.newInstance();\n                    static {\n                      ...\n                      $FACTORY.setFeature(\"http://xml.org/sax/features/external-parameter-entities\", false);\n                      ...\n                      $FACTORY.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);\n                      ...\n                    }\n                    ...\n                  }\n              - pattern-not-inside: >\n                  class $C {\n                    ...\n                    $V $FACTORY = DocumentBuilderFactory.newInstance();\n                    static {\n                      ...\n                      $FACTORY.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);\n                      ...\n                      $FACTORY.setFeature(\"http://xml.org/sax/features/external-parameter-entities\", false);\n                      ...\n                    }\n                    ...\n                  }\npattern-sinks:\n  - patterns:\n      - pattern: $FACTORY.newDocumentBuilder();\npattern-sanitizers:\n  - by-side-effect: true\n    pattern-either:\n      - patterns:\n        - pattern-either:\n          - pattern: >\n              $FACTORY.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\",\n              true);\n          - pattern: >\n              $FACTORY.setFeature(\"http://xml.org/sax/features/external-general-entities\",\n              false);\n\n              ...\n\n              $FACTORY.setFeature(\"http://xml.org/sax/features/external-parameter-entities\", false);\n          - pattern: >\n              $FACTORY.setFeature(\"http://xml.org/sax/features/external-parameter-entities\",\n              false);\n\n              ...\n\n              $FACTORY.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);\n        - focus-metavariable: $FACTORY\n      - patterns:\n          - pattern-either:\n            - pattern-inside: >\n                class $C {\n                  ...\n                  $T $M(...) {\n                    ...\n                    $FACTORY.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\",\n                    true);\n                    ...\n                  }\n                  ...\n                }\n            - pattern-inside: >\n                class $C {\n                  ...\n                  $T $M(...) {\n                    ...\n                    $FACTORY.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);\n                    ...\n                    $FACTORY.setFeature(\"http://xml.org/sax/features/external-parameter-entities\", false);\n                    ...\n                  }\n                  ...\n                }\n            - pattern-inside: >\n                class $C {\n                  ...\n                  $T $M(...) {\n                    ...\n                    $FACTORY.setFeature(\"http://xml.org/sax/features/external-parameter-entities\", false);\n                    ...\n                    $FACTORY.setFeature(\"http://xml.org/sax/features/external-general-entities\",false);\n                    ...\n                  }\n                  ...\n                }\n          - pattern: $M($X)\n          - focus-metavariable: $X\nlanguages:\n  - java\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "java/lang/security/audit/xxe/documentbuilderfactory-disallow-doctype-decl-missing.yaml",
+    "impl_path": "java/lang/security/audit/xxe/documentbuilderfactory-disallow-doctype-decl-missing.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "dangerous-asyncio-create-exec",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: >-\n  Detected 'create_subprocess_exec' function with argument tainted by `event` object. If\n  this data can be controlled by a malicious actor, it may be an instance of\n  command injection. Audit the use of this call to ensure it is not\n  controllable by an external resource. You may consider using\n  'shlex.escape()'.\nmetadata:\n  owasp:\n  - A01:2017 - Injection\n  - A03:2021 - Injection\n  - A05:2025 - Injection\n  cwe:\n  - \"CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')\"\n  references:\n  - https://docs.python.org/3/library/asyncio-subprocess.html#asyncio.create_subprocess_exec\n  - https://docs.python.org/3/library/shlex.html\n  category: security\n  likelihood: HIGH\n  impact: MEDIUM\n  confidence: MEDIUM\n",
+   "mechanism": "mode: taint\npattern-sources:\n- patterns:\n  - pattern: event\n  - pattern-inside: |\n      def $HANDLER(event, context):\n        ...\npattern-sinks:\n- patterns:\n  - focus-metavariable: $CMD\n  - pattern-either:\n    - pattern: asyncio.create_subprocess_exec($PROG, $CMD, ...)\n    - pattern: asyncio.create_subprocess_exec($PROG, [$CMD, ...], ...)\n    - pattern: asyncio.subprocess.create_subprocess_exec($PROG, $CMD, ...)\n    - pattern: asyncio.subprocess.create_subprocess_exec($PROG, [$CMD, ...], ...)\n    - pattern: asyncio.create_subprocess_exec($PROG, \"=~/(sh|bash|ksh|csh|tcsh|zsh)/\", \"-c\",\n        $CMD, ...)\n    - pattern: asyncio.create_subprocess_exec($PROG, [\"=~/(sh|bash|ksh|csh|tcsh|zsh)/\", \"-c\",\n        $CMD, ...], ...)\n    - pattern: asyncio.subprocess.create_subprocess_exec($PROG, \"=~/(sh|bash|ksh|csh|tcsh|zsh)/\",\n        \"-c\", $CMD, ...)\n    - pattern: asyncio.subprocess.create_subprocess_exec($PROG, [\"=~/(sh|bash|ksh|csh|tcsh|zsh)/\",\n        \"-c\", $CMD, ...], ...)\nlanguages:\n- python\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "python/aws-lambda/security/dangerous-asyncio-create-exec.yaml",
+    "impl_path": "python/aws-lambda/security/dangerous-asyncio-create-exec.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "hardcoded-token",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: >-\n  A hard-coded credential was detected. It is not recommended to store credentials in source-code,\n  as this risks secrets\n  being leaked and used by either an internal or external malicious adversary. It is recommended to\n  use environment variables to securely provide credentials or retrieve credentials from a secure\n  vault or HSM (Hardware Security Module).\nmetadata:\n  cwe:\n  - 'CWE-798: Use of Hard-coded Credentials'\n  references:\n  - https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html\n  - https://bento.dev/checks/boto3/hardcoded-access-token/\n  - https://aws.amazon.com/blogs/security/what-to-do-if-you-inadvertently-expose-an-aws-access-key/\n  owasp:\n  - A07:2021 - Identification and Authentication Failures\n  - A07:2025 - Authentication Failures\n  category: security\n  likelihood: HIGH\n  impact: MEDIUM\n  confidence: MEDIUM\n",
+   "mechanism": "languages: [python]\nmode: taint\npattern-sources:\n- pattern: |\n    \"...\"\npattern-sinks:\n- patterns:\n  - pattern-either:\n    - pattern: $W(...,$TOKEN=\"$VALUE\",...)\n    - pattern: $BOTO. ... .$W(...,$TOKEN=\"$VALUE\",...)\n  - metavariable-regex:\n      metavariable: $TOKEN\n      regex: (aws_session_token|aws_access_key_id|aws_secret_access_key)\n  - metavariable-pattern:\n      language: generic\n      metavariable: $VALUE\n      patterns:\n      - pattern-either:\n        - pattern-regex: ^AKI\n        - pattern-regex: ^[A-Za-z0-9/+=]+$\n  - metavariable-analysis:\n      metavariable: $VALUE\n      analyzer: entropy\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "python/boto3/security/hardcoded-token.yaml",
+    "impl_path": "python/boto3/security/hardcoded-token.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "python/django/security/injection/command/subprocess-injection.subprocess-injection",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: >-\n  Detected user input entering a `subprocess` call unsafely. This could\n  result in a command injection vulnerability. An attacker could use this\n  vulnerability to execute arbitrary commands on the host, which allows\n  them to download malware, scan sensitive data, or run any command they\n  wish on the server. Do not let users choose the command to run. In general,\n  prefer to use Python API versions of system commands. If you must use subprocess,\n  use a dictionary to allowlist a set of commands.\nmetadata:\n  category: security\n  owasp:\n  - A01:2017 - Injection\n  - A03:2021 - Injection\n  - A05:2025 - Injection\n  cwe:\n  - \"CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')\"\n  references:\n  - https://semgrep.dev/docs/cheat-sheets/python-command-injection/\n  confidence: HIGH\n  likelihood: MEDIUM\n  impact: HIGH\n",
+   "mechanism": "languages: [python]\nmode: taint\noptions:\n  symbolic_propagation: true\npattern-sources:\n- patterns:\n  - pattern-inside: |\n      def $FUNC(..., $REQUEST, ...):\n        ...\n  - focus-metavariable: $REQUEST\n  - metavariable-pattern:\n      metavariable: $REQUEST\n      patterns:\n      - pattern: request\n      - pattern-not-inside: request.build_absolute_uri\npattern-sinks:\n- patterns:\n  - pattern-either:\n    - patterns:\n      - pattern: subprocess.$FUNC(...)\n      - pattern-not: subprocess.$FUNC(\"...\", ...)\n      - pattern-not: subprocess.$FUNC([\"...\", ...], ...)\n      - pattern-not-inside: |\n          $CMD = [\"...\", ...]\n          ...\n          subprocess.$FUNC($CMD, ...)\n    - patterns:\n      - pattern: subprocess.$FUNC([\"$SHELL\", \"-c\", ...], ...)\n      - metavariable-regex:\n          metavariable: $SHELL\n          regex: ^(sh|bash|ksh|csh|tcsh|zsh)$\n    - patterns:\n      - pattern: subprocess.$FUNC([\"$INTERPRETER\", ...], ...)\n      - metavariable-regex:\n          metavariable: $INTERPRETER\n          regex: ^(python|python\\d)$\npattern-sanitizers:\n- patterns:\n  - pattern: $DICT[$KEY]\n  - focus-metavariable: $KEY\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "python/django/security/injection/command/subprocess-injection.yaml",
+    "impl_path": "python/django/security/injection/command/subprocess-injection.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "function-use-after-free",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: Variable '$VAR' was passed to a function after being freed. This can lead to undefined behavior.\nmetadata:\n  cwe:\n    - \"CWE-416: Use After Free\"\n  references:\n    - https://cwe.mitre.org/data/definitions/416.html\n    - https://ctf-wiki.github.io/ctf-wiki/pwn/linux/glibc-heap/use_after_free/\n  category: security\n  confidence: LOW\n  likelihood: LOW\n  impact: HIGH\n",
+   "mechanism": "patterns:\n  - pattern-either:\n    - pattern: $FUNC(..., <... $VAR ...>, ...)\n    - pattern: $FUNC(..., <... $VAR->$ACCESSOR ...>, ...)\n    - pattern: $FUNC(..., <... (*$VAR).$ACCESSOR ...>, ...)\n    - pattern: $FUNC(..., <... $VAR[$NUM] ...>, ...)\n  - metavariable-regex:\n      metavariable: $FUNC\n      regex: (?!^free$)\n  - pattern-inside:\n      free($VAR);\n      ...\n  - pattern-not-inside:\n      free($VAR);\n      ...\n      $VAR = NULL;\n      ...\n  - pattern-not-inside:\n      free($VAR);\n      ...\n      $VAR = malloc(...);\n      ...\nlanguages:\n  - c\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "c/lang/security/function-use-after-free.yaml",
+    "impl_path": "c/lang/security/function-use-after-free.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "insecure-use-gets-fn",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: >-\n  Avoid 'gets()'. This function does not consider buffer boundaries and can lead\n  to buffer overflows. Use 'fgets()' or 'gets_s()' instead.\nmetadata:\n  cwe:\n  - 'CWE-676: Use of Potentially Dangerous Function'\n  references:\n  - https://us-cert.cisa.gov/bsi/articles/knowledge/coding-practices/fgets-and-gets_s\n  category: security\n  confidence: MEDIUM\n  likelihood: LOW\n  impact: HIGH\n",
+   "mechanism": "pattern: gets(...)\nlanguages: [c]\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "c/lang/security/insecure-use-gets-fn.yaml",
+    "impl_path": "c/lang/security/insecure-use-gets-fn.yaml",
+    "fix_url": ""
+   }
+  },
+  {
+   "rule_id": "insecure-use-printf-fn",
+   "expected": "consistent",
+   "kind": "control",
+   "intent": "message: >-\n  Avoid using user-controlled format strings passed into 'sprintf', 'printf' and\n  'vsprintf'.\n  These functions put you at risk of buffer overflow vulnerabilities through the\n  use of format string exploits.\n  Instead, use 'snprintf' and 'vsnprintf'.\nmetadata:\n  cwe:\n  - 'CWE-134: Use of Externally-Controlled Format String'\n  references:\n  - https://doc.castsoftware.com/display/SBX/Never+use+sprintf%28%29+or+vsprintf%28%29+functions\n  - https://www.cvedetails.com/cwe-details/134/Uncontrolled-Format-String.html\n  category: security\n  confidence: LOW\n  likelihood: MEDIUM\n  impact: HIGH\n",
+   "mechanism": "languages: [c]\npatterns:\n- pattern-either:\n  - pattern: |\n      $FUNC($BUFFER, argv[$NUM], ...);\n      ...\n      vsprintf(..., $BUFFER, ...);\n  - pattern: vsprintf(..., argv[$NUM], ...)\n  - pattern: |\n      $FUNC($BUFFER, argv[$NUM], ...);\n      ...\n      sprintf(..., $BUFFER, ...);\n  - pattern: sprintf(...,argv[$NUM],...)\n  - pattern: |\n      $FUNC($BUFFER, argv[$NUM], ...);\n      ...\n      printf(..., $BUFFER, ...);\n  - pattern: printf(...,argv[$NUM],...)\n- metavariable-comparison:\n    metavariable: $NUM\n    comparison: int($NUM) > 0\n",
+   "provenance": {
+    "commit": "d04ae90ca63c7719a4a679485b2adce9b34599b5",
+    "parent": "",
+    "doc_path": "c/lang/security/insecure-use-printf-fn.yaml",
+    "impl_path": "c/lang/security/insecure-use-printf-fn.yaml",
+    "fix_url": ""
+   }
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" font-family="'Helvetica Neue',Arial,sans-serif">
+  <defs>
+    <marker id="arrEnd" markerWidth="9" markerHeight="9" refX="7.5" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 z" fill="#333"/>
+    </marker>
+    <marker id="arrStart" markerWidth="9" markerHeight="9" refX="0.5" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M8,0 L0,4 L8,8 z" fill="#333"/>
+    </marker>
+  </defs>
+
+  <!-- ===== Triangle edges ===== -->
+  <line x1="373.75" y1="90" x2="251.25" y2="230" stroke="#333" stroke-width="2"
+        stroke-dasharray="7,5" marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <line x1="426.25" y1="90" x2="548.75" y2="230" stroke="#333" stroke-width="2"
+        marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+  <line x1="300" y1="260" x2="500" y2="260" stroke="#333" stroke-width="2"
+        marker-start="url(#arrStart)" marker-end="url(#arrEnd)"/>
+
+  <!-- ===== Edge labels ===== -->
+  <text x="298" y="152" text-anchor="end" font-size="15" font-weight="bold">I&#8211;M</text>
+  <text x="298" y="170" text-anchor="end" font-size="13.5" font-style="italic" fill="#d00000">Rule defect &#8594; G</text>
+
+  <text x="502" y="152" text-anchor="start" font-size="15" font-weight="bold">I&#8211;O</text>
+  <text x="502" y="170" text-anchor="start" font-size="13.5" font-style="italic" fill="#d00000">Scenario mismatch</text>
+
+  <text x="400" y="284" text-anchor="middle" font-size="15" font-weight="bold">M&#8211;O</text>
+  <text x="400" y="302" text-anchor="middle" font-size="13.5" font-style="italic" fill="#d00000">Tool abstraction error</text>
+
+  <!-- ===== Center label ===== -->
+  <text x="400" y="190" text-anchor="middle" font-size="13.5" font-style="italic" fill="#666">Verdict = M&#8211;O &#8743; I&#8211;O</text>
+
+  <!-- ===== Vertices ===== -->
+  <rect x="325" y="30" width="150" height="56" rx="6" fill="#e8f0fe" stroke="#3a5a8c" stroke-width="1.5"/>
+  <text x="400" y="64" text-anchor="middle" font-size="16" font-weight="bold">Intent (I)</text>
+
+  <rect x="150" y="232" width="150" height="56" rx="6" fill="#e7f6e7" stroke="#3a7a3a" stroke-width="1.5"/>
+  <text x="225" y="266" text-anchor="middle" font-size="16" font-weight="bold">Mechanism (M)</text>
+
+  <rect x="500" y="232" width="150" height="56" rx="6" fill="#fdeede" stroke="#b3792e" stroke-width="1.5"/>
+  <text x="575" y="266" text-anchor="middle" font-size="16" font-weight="bold">Observation (O)</text>
+</svg>

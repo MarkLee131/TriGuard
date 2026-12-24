@@ -1,0 +1,42 @@
+<phase>Phase 1: Intent-Mechanism Consistency (Checker Design Analysis)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{intent}
+
+{mechanism}
+
+<task>
+Analyze whether Infer's detection MECHANISM faithfully operationalizes its stated INTENT, at the CHECKER/TIER DESIGN level.
+
+This is NOT about whether this specific warning is a false positive (that is M-O / I-O). This is a code-INDEPENDENT property of the checker and confidence tier: it is the same for every warning this bug_type raises. It does NOT decide this warning; it feeds the rule-defect set G.
+
+Check these aspects:
+1. Coverage Match: Does the mechanism (abstract domain) detect what the intent claims?
+   - Inferbo intervals for buffer-overrun/integer-overflow; Pulse abstract states for null/uninit/lifetime; biabduction specs for null deref. Does the source/sink/barrier align with the bug class?
+
+2. Approximation Type (the key question for Infer):
+   - Over-approximation: the mechanism flags more than the intent's true bug set (may cause FPs). Inferbo's interval WIDENING at loops and SYMBOLIC bounds inflate ranges; the LOW-CONFIDENCE tiers (BUFFER_OVERRUN_L3, BUFFER_OVERRUN_S2, INTEGER_OVERFLOW_L2) are designed to over-approximate and are known FP sources. The L1 tiers are tighter (near-exact). Pulse copy/dead-store checks are intraprocedural and miss cross-procedure aliasing/escape (over-approximate "dead"/"unnecessary").
+   - Under-approximation: the mechanism misses real instances of the intent (may cause FNs).
+   - Exact match: mechanism precisely implements intent.
+
+3. Known Limitations:
+   - Interval widening producing infeasible upper/lower bounds.
+   - Symbolic (input-dependent) bounds reported without caller constraints (S-tier).
+   - Intraprocedural liveness/copy analysis blind to aliasing, escape, out-parameters.
+   - Modeling gaps for allocators/initializers the abstract domain does not know.
+</task>
+
+Provide result:
+<im_result>
+  <consistent>true or false</consistent>
+  <approximation_type>over|under|exact</approximation_type>
+  <design_issues>any checker/tier design issues identified (e.g. widening over-approximation in L3/S2; intraprocedural blindness)</design_issues>
+  <reason>explanation of mechanism vs intent alignment at the checker/tier level</reason>
+</im_result>
+</output>

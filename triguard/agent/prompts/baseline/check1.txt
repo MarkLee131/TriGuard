@@ -1,0 +1,41 @@
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+<rule_description>
+{intent}
+
+{mechanism}
+</rule_description>
+
+<observed_code>
+{code_context}
+</observed_code>
+
+<task>
+Step 1 — Code-Pattern Check.
+
+Question: Is the code pattern that this rule claims to detect actually present
+at the reported location?
+
+Examples:
+- If the rule detects a taint flow source → sink, does that flow actually
+  exist in the code?
+- If the rule detects a use of a particular API, is that API actually invoked
+  here?
+- If the rule detects a structural property (e.g. a missing check, a wrong
+  modifier), is that property actually true of the code?
+
+Use the available tools to read additional code if the prompt does not show
+enough context. Be concrete in your reasoning and reference specific lines.
+
+Emit exactly:
+
+<pattern_check>
+  <pattern_present>true or false</pattern_present>
+  <reasoning>brief, evidence-based explanation</reasoning>
+</pattern_check>
+</task>

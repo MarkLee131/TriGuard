@@ -1,0 +1,94 @@
+<phase>Intent-Mechanism Analysis (Verdict Determination Mode)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+{intent}
+
+{mechanism}
+
+<task>
+**ABLATION MODE: I-M Analysis Only - This result DETERMINES the verdict.**
+
+Analyze if the detection mechanism correctly implements the stated intent.
+You are assessing rule design quality, NOT analyzing the specific code.
+
+## What You Are Analyzing
+
+**Intent**: What vulnerability the rule claims to detect (CWE, threat model)
+**Mechanism**: How the rule detects (sources, sinks, taint tracking, barriers)
+
+## Analysis Criteria
+
+1. **Coverage Match**: Does mechanism detect exactly what intent claims?
+   - Do sources align with the vulnerability's entry points?
+   - Do sinks align with the vulnerability's dangerous operations?
+   - Is taint tracking appropriate for this vulnerability type?
+
+2. **Approximation Assessment**:
+   - **Exact match**: Mechanism precisely implements intent
+   - **Over-approximation**: Mechanism is broader than intent
+     - May flag code that isn't actually vulnerable
+     - Examples: missing sanitizer patterns, too broad sink matching
+   - **Under-approximation**: Mechanism is narrower than intent
+     - May miss some vulnerabilities (but alerts should still be valid)
+
+3. **Design Quality**:
+   - Are the barrier/sanitizer patterns comprehensive?
+   - Are there known false positive patterns in this rule design?
+   - Is the rule too sensitive or not sensitive enough?
+
+## Decision Logic
+
+**I-M CONSISTENT → Predict TP**
+- Rule design is sound
+- Mechanism correctly implements intent
+- No fundamental over-approximation
+
+**I-M INCONSISTENT → Predict FP**
+- Rule has design flaws
+- Mechanism over-approximates (detects non-vulnerable patterns)
+- Known limitations cause false detection
+
+**IMPORTANT LIMITATION**:
+This analysis CANNOT detect FPs caused by code-specific factors:
+- Sanitization in the specific code path
+- Guards/conditions that prevent exploitation
+- Context that makes the vulnerability not applicable
+
+If rule design is sound, you should predict TP (even if actual code might have sanitization).
+</task>
+
+<decision_rule>
+**consistent=true → TP**: Rule design is sound, mechanism aligns with intent
+**consistent=false → FP**: Rule has design issues causing false detection
+</decision_rule>
+
+Provide result:
+<im_result>
+  <intent_analysis>
+    <vulnerability_type>What vulnerability does intent describe?</vulnerability_type>
+    <threat_model>What is the threat model?</threat_model>
+  </intent_analysis>
+
+  <mechanism_analysis>
+    <detection_method>How does mechanism detect?</detection_method>
+    <sources>What sources are tracked?</sources>
+    <sinks>What sinks are flagged?</sinks>
+    <barriers>What sanitizers/barriers are recognized?</barriers>
+  </mechanism_analysis>
+
+  <alignment_check>
+    <coverage_match>Does mechanism match intent's scope?</coverage_match>
+    <approximation_type>over|under|exact</approximation_type>
+    <design_issues>Any design flaws that cause false positives?</design_issues>
+  </alignment_check>
+
+  <consistent>true or false</consistent>
+  <reason>Explanation of rule design assessment</reason>
+  <verdict_recommendation>TP or FP based on rule design</verdict_recommendation>
+</im_result>

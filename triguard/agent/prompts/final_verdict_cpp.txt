@@ -1,0 +1,61 @@
+<phase>Final Verdict</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+</alert>
+
+<phase_results>
+{im_result}
+
+{mo_result}
+
+{io_result}
+</phase_results>
+
+<decision_logic>
+The verdict is determined by the M-O and I-O consistency checks (Infer C/C++ memory-safety/arithmetic warnings):
+
+1. M-O INCONSISTENT -> FALSE POSITIVE (Tool Abstraction Error)
+   - The unsafe condition Infer predicted does not actually hold in the code.
+   - Examples: a bounds/null check the abstract domain dropped; an out-of-bounds index that is a pure interval-WIDENING artifact (common in BUFFER_OVERRUN_L3 / S2, INTEGER_OVERFLOW_L2); operands that cannot reach overflow; a guaranteed non-null pointer; a store that is actually read; an object still alive at the access.
+
+2. I-O INCONSISTENT -> FALSE POSITIVE (Scenario Mismatch)
+   - The bug class is not a real concern in this deployment.
+   - Examples: overflow/overrun driven only by compile-time constants or trusted-internal values; a DEAD_STORE / unnecessary-copy / const-refable code-quality advisory (not a vulnerability); an unreachable / test-only site.
+
+3. M-O CONSISTENT + I-O CONSISTENT -> TRUE POSITIVE
+   - The unsafe condition genuinely holds AND the bug class is a real concern here.
+
+Note: I-M consistency does NOT determine TP/FP directly.
+- I-M classifies the root cause and reports the checker/tier (over-approximation, e.g. Inferbo widening) to maintainers.
+- If FP due to M-O: the abstraction over-approximated the code's value/path constraints.
+- If FP due to I-O: the bug class does not match this scenario.
+</decision_logic>
+
+<task>
+Based on the phase results above, provide the final verdict.
+</task>
+
+Provide final result:
+<analysis_result>
+  <verdict>TP or FP</verdict>
+  <confidence>high/medium/low</confidence>
+  <explanation>brief summary of why this is TP or FP</explanation>
+
+  <consistency_summary>
+    <im_consistent>true/false</im_consistent>
+    <mo_consistent>true/false</mo_consistent>
+    <io_consistent>true/false</io_consistent>
+  </consistency_summary>
+
+  <failure_type>M-O or I-O or null (if TP)</failure_type>
+  <failure_reason>detailed reason if FP, explaining what Infer over-approximated or which scenario assumption failed</failure_reason>
+
+  <evidence_summary>
+    <key_finding>the most important finding that determines the verdict (real bound, widening artifact, null guard, input-derived size, etc.)</key_finding>
+    <blocking_factor>what makes the predicted bug infeasible or irrelevant (if FP)</blocking_factor>
+  </evidence_summary>
+</analysis_result>
+</output>

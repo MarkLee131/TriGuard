@@ -1,0 +1,58 @@
+{
+ "note": "CodeQL Java rule fixes whose pre-fix mechanism mismatches the rule's stated intent (I-M), selected from the codeql/java-queries changelog; see README.md for the selection criteria.",
+ "im_ground_truth": [
+  {
+   "rule_id": "java/weak-cryptographic-algorithm",
+   "fixed_pack": "1.1.10",
+   "defect": "MD5/SHA1 (hashes, CWE-328) flagged under broken-ENCRYPTION rule (CWE-327) -> threat conflation",
+   "type": "IM-conflation"
+  },
+  {
+   "rule_id": "java/potentially-weak-cryptographic-algorithm",
+   "fixed_pack": "1.1.10",
+   "defect": "incomplete secure-hash allowlist (SHA-384, SHA3 missing) -> strong hashes flagged",
+   "type": "IM-incomplete-whitelist"
+  },
+  {
+   "rule_id": "java/weak-cryptographic-algorithm",
+   "fixed_pack": "1.1.0",
+   "defect": "RSA/ECB syntactic over-match (ECB is a no-op token for RSA)",
+   "type": "IM-syntactic-overmatch"
+  },
+  {
+   "rule_id": "java/tainted-permissions-check",
+   "fixed_pack": "1.1.0",
+   "defect": "declared 'local' source category vs remote-attacker intent",
+   "type": "IM-source-category"
+  },
+  {
+   "rule_id": "java/stack-trace-exposure",
+   "fixed_pack": "1.1.2",
+   "defect": "conflates stack-trace (CWE-209) + exception.getMessage() exposure in one query",
+   "type": "IM-threat-conflation"
+  }
+ ],
+ "other_excluded": [
+  {
+   "rule_id": "java/xss",
+   "fixed_pack": "1.3.0",
+   "defect": "no alert when the response content type is not exploitable"
+  },
+  {
+   "rule_id": "java/android/missing-certificate-pinning",
+   "fixed_pack": "0.8.6",
+   "defect": "no alert for requests to the local filesystem"
+  },
+  {
+   "rule_id": "java/sensitive-log",
+   "fixed_pack": "0.1.3",
+   "defect": "usernames no longer treated as sensitive"
+  }
+ ],
+ "mo_examples_excluded": [
+  "java/zipslip read-sink (FileCreationSink library bug)",
+  "java/ssrf String.matches sanitizer",
+  "java/path-injection added sinks",
+  "sensitive-log tokenizer substring fixes"
+ ]
+}

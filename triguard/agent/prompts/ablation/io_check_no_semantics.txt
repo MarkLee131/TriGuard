@@ -1,0 +1,70 @@
+<phase>Phase 2: Security Context Analysis (No Rule Semantics Mode)</phase>
+
+<alert>
+  <rule_id>{rule_id}</rule_id>
+  <file>{file_path}</file>
+  <line>{line_number}</line>
+  <message>{message}</message>
+</alert>
+
+<code_context>
+{code_context}
+</code_context>
+
+<task>
+**ABLATION MODE: You do NOT have access to rule documentation (Intent/Mechanism).**
+
+Verify if a real security vulnerability exists in this specific context.
+Based on your security expertise:
+1. Determine what security issue this alert is about (from rule_id/message)
+2. Check if the issue actually exists in this specific code context
+3. Identify if there are factors that make this a false positive
+
+## Context Analysis Questions
+
+1. **What is the security concern?**
+   - Infer from rule_id and alert message
+   - What threat does this represent?
+
+2. **Does the threat actually exist here?**
+   - Is the data actually untrusted?
+   - Is the API actually insecure?
+   - Is this a security-sensitive context?
+
+3. **Are there mitigating factors?**
+   - Proper sanitization/encoding for the specific threat
+   - Framework-level protection
+   - Trusted data source
+   - Test/development code only
+
+## Common False Positive Patterns
+
+- **Sanitized data**: Input properly encoded/escaped before dangerous use
+- **Constant values**: Static strings, not user input
+- **Framework protection**: ORM, prepared statements, templating engines
+- **Trusted source**: Internal config, hardcoded values
+- **Non-security context**: Logging, debugging, test code
+- **Secure API used**: SecureRandom instead of Random, SHA-256 instead of MD5
+</task>
+
+<decision_rule>
+**consistent=true**: Security vulnerability EXISTS in this context
+**consistent=false**: FALSE POSITIVE - no real security threat
+
+For API-usage vulnerabilities (weak random, weak crypto):
+- If insecure API is used in security context → consistent=true
+- Downstream handling (session binding, access control) does NOT make it safe
+</decision_rule>
+
+Provide result:
+<io_result>
+  <inferred_security_issue>What security issue does this alert represent?</inferred_security_issue>
+  <evidence>
+    <actual_behavior>What is the actual runtime behavior?</actual_behavior>
+    <threat_present>Is the security threat actually present?</threat_present>
+    <context_relevant>Is this a security-sensitive context?</context_relevant>
+  </evidence>
+
+  <consistent>true or false</consistent>
+  <reason>Brief explanation</reason>
+</io_result>
