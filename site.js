@@ -51,7 +51,6 @@ const poster = document.querySelector('.poster');
 const caption = document.querySelector('.caption span');
 const view = document.querySelector('#switch-view');
 const download = document.querySelector('#download');
-const times = document.querySelectorAll('.transcript button');
 function showFilm() {
   poster.hidden = true;
   video.hidden = false;
@@ -80,7 +79,6 @@ for (const [index, button] of [...chapters.children].entries()) {
 function unavailable() {
   showPreview();
   download.hidden = view.hidden = true;
-  for (const button of times) button.disabled = true;
 }
 view.addEventListener('click', () => {
   if (video.hidden) showFilm();
@@ -89,15 +87,6 @@ view.addEventListener('click', () => {
 video.addEventListener('error', unavailable);
 if (video.error) unavailable();
 else view.hidden = false;
-for (const button of times) {
-  button.addEventListener('click', () => {
-    showFilm();
-    video.currentTime = Number(button.dataset.time);
-    video.scrollIntoView({block: 'center'});
-    video.focus({preventScroll: true});
-    video.play().catch(() => { if (video.error) unavailable(); });
-  });
-}
 
 const experiment = document.querySelector('.experiment');
 const checks = [...experiment.querySelectorAll('button')];

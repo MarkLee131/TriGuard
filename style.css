@@ -159,11 +159,4 @@ pre {font-size: .89rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: 
 
 .caption, .film-tools {display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1.3rem}
 .caption {justify-content: space-between}
-.film-tools button:hover, .transcript button:hover {text-decoration: underline; text-underline-offset: .2em}
-.transcript {margin-top: 1rem; font-size: .94rem}
-.transcript summary {font-weight: 540; color: var(--muted)}
-.transcript ol {padding: 0; margin-bottom: 0; list-style: none; columns: 2; column-gap: 2.25rem}
-.transcript li {display: grid; grid-template-columns: 3.3rem 1fr; align-items: baseline; padding: .36rem 0; break-inside: avoid}
-.transcript button {font-variant-numeric: tabular-nums; text-align: left}
-.transcript button:disabled {color: var(--muted); text-decoration: none; cursor: auto}
-@media (max-width: 54rem) {.transcript ol {columns: 1}}
+.film-tools button:hover {text-decoration: underline; text-underline-offset: .2em}
