@@ -46,9 +46,18 @@ header p {font-size: clamp(1.125rem, 2vw, 1.3rem); max-width: 54rem; line-height
 h2 {font-size: 1.8rem}
 h3 {font-size: 1.34rem}
 h3 + p {margin-top: .85rem}
-p + p, .links, .experiment + p, pre, table {margin-top: 1.05rem}
+p + p, .links, .experiment + p, table {margin-top: 1.05rem}
 #film {padding-bottom: 4.5rem}
-video {width: 100%; display: block; aspect-ratio: 16/9; background: #060b14; border-radius: 12px}
+.player {position: relative}
+video {width: 100%; height: auto; display: block; aspect-ratio: 16/9; background: #060b14; border-radius: 12px}
+.film-start {position: absolute; inset: 0; --pad: clamp(4px, 3vw - 6px, 24px)}
+.play {position: absolute; inset: 0; display: flex; align-items: end; padding: var(--pad); border-radius: 12px}
+.play span, .sound {display: flex; align-items: center; justify-content: center; height: 46px; color: white; background: #060b14cc; border: 1px solid #ffffff70; border-radius: 2rem}
+.play span {gap: .4rem; padding: 0 1.2rem 0 .95rem; font-weight: 600}
+.sound {position: absolute; bottom: var(--pad); right: var(--pad); width: 46px}
+.film-start svg {width: 22px; height: 22px}
+.play:hover span, .sound:hover {background: #064f90; border-color: #fff}
+.sound[aria-pressed=false] .audible, .sound[aria-pressed=true] .muted {display: none}
 .band {padding-block: clamp(3rem, 6vw, 5rem)}
 .band:nth-child(odd) {background: var(--wash)}
 .split {display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem}
@@ -78,10 +87,11 @@ th {font-weight: 600}
 th:first-child {text-align: left; padding-left: 0}
 .highlight {color: var(--blue); font-weight: 600}
 .links {flex-wrap: wrap; gap: .6rem 1.8rem}
-.citation-head {justify-content: space-between}
+.citation-head {flex-direction: column; align-items: flex-start; gap: .8rem}
 pre {font-size: .89rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere}
 @media (max-width: 900px) {
   .split {grid-template-columns: 1fr; gap: 1.5rem}
+  .citation-head {flex-direction: row; align-items: center; justify-content: space-between}
   nav .wrap {gap: 1.2rem}
 }
 @media (max-width: 720px) {
@@ -107,6 +117,8 @@ pre {font-size: .89rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: 
   .verdict strong {font-size: 1.06rem}
 }
 @media (max-width: 400px) {
+  .play span, .sound {height: 42px}
+  .sound {width: 42px}
   .citation-head {gap: .5rem}
   table {font-size: .825rem}
   th, td {padding-left: .25rem}

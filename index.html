@@ -7,8 +7,8 @@
   <title>TriGuard · ICSE 2027</title>
   <meta name="description" content="An LLM agent that checks why a static analysis warning fired and whether its detection rule matches the risk it claims to detect.">
   <link rel="icon" href="media/TriGuard.png">
-  <link rel="stylesheet" href="style.css?v=film">
-  <script defer src="site.js?v=film"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="site.js?v=2"></script>
 </head>
 <body id="top">
   <nav aria-label="Project">
@@ -46,8 +46,25 @@
     </header>
 
     <section class="wrap" id="film" aria-label="TriGuard film">
-      <video controls controlslist="nodownload" playsinline preload="metadata" poster="media/triguard-poster.jpg"
-             src="media/triguard-film.mp4" aria-label="TriGuard film with English text and music"></video>
+      <div class="player">
+        <video controls muted controlslist="nodownload" playsinline preload="none"
+               width="1920" height="1080" poster="media/triguard-poster.jpg"
+               aria-label="TriGuard film with English text and music">
+          <source src="media/triguard-film.mp4" type="video/mp4">
+        </video>
+        <div class="film-start" hidden>
+          <button class="play" aria-label="Play muted">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3 21 12 6 21Z"/></svg>Play</span>
+          </button>
+          <button class="sound" aria-label="Sound" aria-pressed="false" title="Unmute">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3z"/>
+              <path class="muted" d="m16 10 5 5m0-5-5 5"/>
+              <path class="audible" d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
     </section>
 
     <section id="method" class="band">
@@ -55,14 +72,13 @@
         <h2>Method</h2>
         <div>
           <h3>The Semantic Consistency Triangle</h3>
-          <p>Each warning brings together three pieces of evidence. The rule’s <strong>intent</strong> defines the risk. Its <strong>mechanism</strong> describes what the analyzer looks for. The <strong>observation</strong> captures what the program actually does.</p>
-          <p>TriGuard reads the rule documentation and follows the relevant code across functions as needed. It keeps the warning only if both checks involving the observed code pass. The third check compares the rule’s logic with its intent.</p>
+          <p>A rule’s <strong>intent</strong> (I) defines the risk. Its <strong>mechanism</strong> (M) describes the pattern the analyzer looks for. The <strong>observation</strong> (O) captures what the code actually does.</p>
+          <p>TriGuard keeps a warning only when the code matches the pattern and the risk is present. It separately checks whether the pattern captures the intended risk.</p>
           <div class="experiment" hidden>
-            <h3>Try the three checks</h3>
-            <p>Toggle each check to see which decisions change.</p>
-            <button aria-pressed="true"><b>M–O</b><span>Does the code match the detection logic?</span><strong>Pass</strong></button>
-            <button aria-pressed="true"><b>I–O</b><span>Does the rule’s threat apply here?</span><strong>Pass</strong></button>
-            <button aria-pressed="false"><b>I–M</b><span>Does the detection logic match the intent?</span><strong>Fail</strong></button>
+            <p>Start with the Dubbo example from the film. Toggle a check to see what changes.</p>
+            <button aria-pressed="true"><b>M–O</b><span>Does the code match the rule’s pattern?</span><strong>Pass</strong></button>
+            <button aria-pressed="false"><b>I–O</b><span>Is the risk present here?</span><strong>Fail</strong></button>
+            <button aria-pressed="false"><b>I–M</b><span>Does the pattern capture the intended risk?</span><strong>Fail</strong></button>
             <div class="verdict" aria-live="polite" aria-atomic="true">
               <div>Warning verdict<strong></strong></div>
               <div>Rule check<strong></strong></div>
@@ -79,7 +95,7 @@
         <h2>Results</h2>
         <div>
           <h3>OWASP Benchmark for Java</h3>
-          <p>Of the 1,946 warnings CodeQL raised, TriGuard removed all 531 false positives. It kept 1,398 of 1,415 true positives and missed 17. The paper reports these results with GPT-5 mini.</p>
+          <p>Using GPT-5 mini, TriGuard filtered all 531 false positives from 1,946 CodeQL warnings. It kept 1,398 of 1,415 true positives and missed 17.</p>
           <div class="chart" aria-hidden="true">
             <div class="legend"><span>CodeQL</span><span>CodeQL with TriGuard</span></div>
             <div><b>Precision</b><i style="--v:72.71%">72.71%</i><i style="--v:100%">100.00%</i></div>
@@ -103,7 +119,7 @@
             </table>
           </details>
           <h3>Warnings in open-source projects</h3>
-          <p>The study evaluated Infer and Cppcheck on 11 C/C++ projects and CodeQL on 10 Java projects. The retained warnings include both true and false positives.</p>
+          <p>The study evaluated Infer and Cppcheck on 11 C/C++ projects and CodeQL on 10 Java projects.</p>
           <table aria-label="Warnings before and after filtering">
             <thead><tr><th>Analyzer</th><th>Raised</th><th>Retained</th><th>False positives<br>retained</th></tr></thead>
             <tbody>
@@ -127,7 +143,7 @@
           <div class="links">
             <a href="https://github.com/MarkLee131/TriGuard#-quickstart">Quickstart</a>
             <a href="https://github.com/MarkLee131/TriGuard/tree/main/baselines">Baselines</a>
-            <a href="https://github.com/MarkLee131/TriGuard/tree/main/misc/project_selection">Project versions</a>
+            <a href="https://github.com/MarkLee131/TriGuard/tree/main/misc/project_selection">Project selection</a>
           </div>
         </div>
       </div>
@@ -135,17 +151,14 @@
 
     <section id="citation" class="band">
       <div class="wrap split">
-        <h2>Citation</h2>
-        <div>
-          <div class="citation-head"><h3>ICSE 2027</h3><button hidden>Copy BibTeX</button></div>
-          <pre><code>@inproceedings{li2027triguard,
+        <div class="citation-head"><h2>Citation</h2><button hidden>Copy BibTeX</button></div>
+        <pre><code>@inproceedings{li2027triguard,
   title     = {Triangulating {SAST} False Positives and Rule Defects through Semantic Consistency Checking},
   author    = {Li, Kaixuan and Chen, Yixiang},
   booktitle = {Proceedings of the 49th IEEE/ACM International Conference on Software Engineering (ICSE)},
   year      = {2027},
   note      = {To appear}
 }</code></pre>
-        </div>
       </div>
     </section>
   </main>
