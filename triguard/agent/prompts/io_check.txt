@@ -7,6 +7,10 @@
   <message>{message}</message>
 </alert>
 
+<location_context>
+{location_context}
+</location_context>
+
 {intent}
 
 <code_context>
@@ -60,13 +64,36 @@ A containment check, validator, or sanitizer being PRESENT does NOT make the ale
    - Path traversal: must canonicalize (`toRealPath`/`normalize` + symlinks), not just a prefix/`startsWith` or lexical `../` strip.
 4. **Confirm coverage** — the guard runs on every path to the sink and constrains the EXACT tainted value reaching it.
 
-**If you have not read the guard's implementation and traced its inputs, you CANNOT conclude consistent=false on the basis of that guard.** When a guard's sufficiency is unverified or in doubt, default to consistent=true (keep for review) — discarding a real bug is worse than keeping a benign one.
+**If you have not read the guard's implementation and traced its inputs, you CANNOT conclude consistent=false on the basis of that guard.** When you cannot read it, default to consistent=true (keep for review).
+
+**Decide sufficiency with concrete payloads, in both directions** (do not judge by the guard's name or by which API it calls): list every transformation from guard to sink, including those after the guard, and for every step implemented in the project **run it with `test_sanitizer`** (it executes the method on the payloads, sandboxed) instead of simulating it; push the standard payloads for the class through them (path: `../x`, `..\x`, `%2e%2e%2f`, `/etc/passwd`, `x:\..\..\x`, sibling prefix `<base>X/`; XSS: `<script>`, `"><svg onload=x>`, `' onmouseover=x '`, `javascript:x`). Account for EVERY payload (value after each transformation) — skipping payloads is not allowed; watch for `\`->`/` rewriting or decoding after the check, special handling of `:`/drive/scheme prefixes, and String `startsWith(base)` without a trailing separator (admits sibling folders `baseX/`). The guard is sufficient only if every payload is neutralized at the sink; it is insufficient if you can name one payload that survives — give it. If you cannot tell from the code what a step does to a payload, the guard is not verified. A guard added by an earlier security fix is not evidence either way.
 
 ### Principle 4: Security Context
 
 Verify the code is in a security-relevant context:
 - Is the operation actually security-sensitive for this intent?
 - Would exploitation actually cause the harm the intent describes?
+
+### Principle 5: Deployment Context — is this code shipped?
+
+The threat model is an attacker against the DEPLOYED product. `<location_context>` classifies the file path by standard build-layout conventions — rely on it rather than on package or class names: a package merely NAMED `test`/`testcode` under a production source root such as `src/main/` is production code. Code in a test source root (`src/test/`) or in a test/sample/example/demo module (`testsuite/`, `test-apps/`, `integration-tests/`, `samples/`, `examples/`) is normally not deployed. Such code is consistent=false (not a production attack surface) UNLESS you find evidence it is packaged and exposed in production (e.g. registered in the shipped web.xml / plugin registry, included in the release artifact). A test-only location alone, with no such evidence, is sufficient for consistent=false.
+
+### Principle 6: Source Provenance — WHO supplies the tainted value?
+
+The static analyzer labels many values as "user-provided". Do not accept that label; identify, by following the flow back to its entry point, the concrete party that controls the value at runtime:
+- **Remote, unprivileged attacker** (HTTP request parameters/body/path, uploaded files, data fetched from attacker-chosen URLs): the threat applies.
+- **Trusted or already-privileged party** — operator/admin configuration, CLI arguments of an admin tool, the application's own bundled resources/jars, a trusted backend or peer server, a signed token from the identity provider, or a party that can ALREADY execute code in this process (job submitter, plugin/route author): the threat does NOT apply (no privilege gained) -> consistent=false. For archive extraction (zip slip), name who supplies the archive.
+- **The victim's own data**: a cookie or non-Referer header value only the victim's browser sends cannot be set cross-user — reflecting it is self-XSS, not a deliverable attack -> consistent=false unless another channel lets an attacker set it.
+- **Library/framework public API parameter**: controlled by the integrating developer. It is attacker-controlled only if you find a concrete code path in THIS project that feeds remote input into it.
+Hypotheticals such as "if a caller passes untrusted data…" are NOT evidence. Keep the alert only if you found a concrete path from an untrusted entry point.
+
+### Principle 7: Concrete Harm at the Sink
+
+State the concrete harmful effect an attacker obtains; if there is none, consistent=false. Sink semantics that commonly have NO such effect:
+- `Class.getResource*` / `ClassLoader.getResource*` / `ServletContext.getResource*` resolve inside the classpath / web application. This is harmless ONLY when every resource there may legitimately be served. If the code intends to serve a specific sub-folder (e.g. a static-files folder), escaping it to other classpath entries (`.class` files, configuration, credentials) — or, for `file:` classpath entries, to the filesystem — IS the harm: decide with the payload test, not by the API name;
+- path APIs that do not read, write, delete or execute content: `exists()`, `isDirectory()`, `getAbsolutePath()`, building a path string only for display or logging;
+- servlet `getPathInfo()`/`getServletPath()`: already decoded and normalized by the container;
+- XSS requires the output to be interpreted as HTML/script by the victim's browser: check the actual response Content-Type (JSON, `text/plain`, binary, or a JAX-RS/Spring entity serialized as JSON/XML is not an HTML sink), and that the output reaches a response at all (a stream copy into a file or byte buffer is not a response).
 
 </task>
 
@@ -79,6 +106,9 @@ Verify the code is in a security-relevant context:
 - For data-flow: data is trusted OR sanitized by a guard you VERIFIED to be sufficient (Principle 3: implementation read, inputs traced as trusted, complete, dominating)
 - For API-usage: secure API is actually used (e.g., SecureRandom not Random)
 - Context is not security-sensitive
+- Code is not part of the deployed product (Principle 5)
+- The tainted value is supplied by a trusted/already-privileged party or is the victim's own data (Principle 6)
+- No concrete harmful effect at the sink (Principle 7)
 
 **NOT a valid reason for FP:**
 - For API-usage vulnerabilities: downstream checks, session binding, access controls
@@ -104,6 +134,9 @@ Provide result:
     <actual_behavior>What is the actual runtime behavior of the code?</actual_behavior>
     <threat_present>Is the specific threat described by the intent present?</threat_present>
     <guard_sufficiency_verified>If a guard would justify FP: did you READ its implementation and TRACE its inputs? Is it complete, are its anchors trusted, does it dominate the sink? (If not inspected, it cannot justify FP.)</guard_sufficiency_verified>
+    <deployed>Is this file part of the shipped product? (Principle 5)</deployed>
+    <source_provenance>Concrete entry point and the party that controls the value (Principle 6).</source_provenance>
+    <concrete_harm>The concrete attacker input and the harmful effect at the sink, or "none" (Principle 7).</concrete_harm>
     <context_relevant>Is the context security-sensitive for this intent?</context_relevant>
   </evidence>
 

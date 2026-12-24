@@ -14,6 +14,11 @@
   <a href="https://www.python.org/"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10+-3776AB.svg?style=flat-square&logo=python&logoColor=white"/></a>
 </p>
 
+> [!NOTE]
+> **Ongoing work.** This branch develops improvements beyond the version evaluated in the paper.
+> To reproduce the paper's results, use the [`main`](https://github.com/MarkLee131/TriGuard/tree/main)
+> branch. See [Ongoing Work in This Branch](#-ongoing-work-in-this-branch).
+
 ## 💡 Overview
 
 TriGuard is an LLM agent that filters false positives from SAST warnings and explains why they
@@ -107,6 +112,23 @@ result = triguard.validate_alert(
 print(f"Verdict: {result.verdict}")            # TP or FP
 print(f"Violated edge: {result.failure_type}") # M-O / I-O for an FP
 ```
+
+## 🚧 Ongoing Work in This Branch
+
+This branch holds ongoing improvements to TriGuard's checks. It is under active development, so
+interfaces and prompts may change.
+
+- **`test_sanitizer`** runs a project's own sanitizer or validator on a fixed set of path-traversal
+  and XSS payloads and tells the agent which payloads survive. If payloads survive the last executed
+  guard, the warning cannot be dismissed on the checked edge.
+- The **I–O check** also asks whether the code is deployed, who controls the tainted value, and what
+  concrete harm occurs at the sink.
+- The agent sees the **source-to-sink path** that the analyzer reported.
+
+`test_sanitizer` supports Java and needs a JDK between 12 and 23 (`JAVA_HOME` or
+`TRIGUARD_JAVA_HOME`). Payload calls run under a SecurityManager without file, network or process
+access, but class initializers and constructors run before it is installed. Use it only on code you
+trust, preferably in a container.
 
 ## 📊 Results
 

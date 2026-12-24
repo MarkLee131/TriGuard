@@ -50,6 +50,9 @@ class Observation:
     slice_result: Optional[SliceResult] = None
     security_patterns: List[SecurityPattern] = field(default_factory=list)
 
+    # Analyzer-reported source -> sink path (e.g. SARIF codeFlows), possibly across files.
+    analyzer_path: str = ""
+
     def to_prompt_context(self) -> str:
         """Convert to prompt context"""
         lang = self.language if self.language else "java"
@@ -76,6 +79,13 @@ class Observation:
 {self.dataflow_slice}
 ```""")
         
+        if self.analyzer_path:
+            parts.append(f"""
+### Analyzer-Reported Path (SOURCE -> SINK, may span files; verify each step, do not trust it blindly):
+```
+{self.analyzer_path}
+```""")
+
         # Security pattern detection
         if self.security_patterns:
             parts.append("\n### Security Patterns Detected:")
@@ -244,7 +254,7 @@ class CodeContextExtractor:
         )
         
         # Traditional dataflow slice (as fallback or supplement)
-        dataflow_slice = self._extract_dataflow_slice(source_lines, alert)
+        dataflow_slice = self._extract_dataflow_slice(source_lines, alert, project_root)
         
         return Observation(
             file_path=str(alert.file_path),
@@ -257,9 +267,12 @@ class CodeContextExtractor:
             method_context=method_context,
             language=self.language,
             slice_result=slice_result,
-            security_patterns=security_patterns
+            security_patterns=security_patterns,
+            # When the analyzer supplied a path, always show it (the fallback slice above is
+            # only rendered when AST slicing fails).
+            analyzer_path=dataflow_slice if getattr(alert, 'dataflow_path', None) else "",
         )
-    
+
     def _resolve_file_path(self, file_path: str, project_root: str) -> Path:
         """
         Resolve file path relative to project root.
@@ -300,7 +313,7 @@ class CodeContextExtractor:
         
         return '\n'.join(result)
     
-    def _extract_dataflow_slice(self, lines: List[str], alert) -> str:
+    def _extract_dataflow_slice(self, lines: List[str], alert, project_root: Optional[str] = None) -> str:
         """Extract dataflow slice (including CodeQL identified source/sink information)"""
         slice_parts = []
         
@@ -330,12 +343,28 @@ class CodeContextExtractor:
                                 elif role == 'step' and msg:
                                     slice_parts.append(f"[STEP] {msg}")
         
-        # 2. Extract location information from alert.dataflow_path
+        # 2. Extract location information from alert.dataflow_path. Steps are either
+        #    Location objects (line_number, same file) or SARIF-derived dicts
+        #    {file, line, message}; the latter can span files, so each step's line is
+        #    read from its own file (the analyzer's source -> sink path, incl. entry point).
         if alert.dataflow_path:
+            file_cache = {}
+            n = len(alert.dataflow_path)
             for i, loc in enumerate(alert.dataflow_path):
-                if loc.line_number > 0 and loc.line_number <= len(lines):
+                label = "SOURCE" if i == 0 else ("SINK" if i == n - 1 else f"STEP {i}")
+                if isinstance(loc, dict):
+                    f, ln, msg = loc.get('file', ''), int(loc.get('line') or 0), loc.get('message', '')
+                    if f not in file_cache:
+                        try:
+                            file_cache[f] = (Path(project_root) / f).read_text(errors='replace').splitlines() \
+                                if project_root and f else []
+                        except OSError:
+                            file_cache[f] = []
+                    src = file_cache[f]
+                    code = src[ln - 1].strip() if 0 < ln <= len(src) else ""
+                    slice_parts.append(f"[{label}] {f}:{ln}: {code}" + (f"   // {msg}" if msg else ""))
+                elif loc.line_number > 0 and loc.line_number <= len(lines):
                     line_content = lines[loc.line_number - 1].strip()
-                    label = "SOURCE" if i == 0 else ("SINK" if i == len(alert.dataflow_path) - 1 else f"STEP {i}")
                     slice_parts.append(f"[{label}] Line {loc.line_number}: {line_content}")
         
         # 3. If nothing extracted, try to infer from code

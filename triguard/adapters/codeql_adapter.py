@@ -66,10 +66,11 @@ class CodeQLAdapter:
 
         test_name = self.extract_test_name(file_path)
 
-        # Parse dataflow
+        # Parse dataflow: the FIRST code flow only (one source -> sink path). Concatenating
+        # several flows would mislabel which step is the source and which the sink.
         dataflow = []
-        for code_flow in result.get('codeFlows', []):
-            for thread_flow in code_flow.get('threadFlows', []):
+        for code_flow in result.get('codeFlows', [])[:1]:
+            for thread_flow in code_flow.get('threadFlows', [])[:1]:
                 for loc in thread_flow.get('locations', []):
                     loc_data = loc.get('location', {})
                     pl = loc_data.get('physicalLocation', {})

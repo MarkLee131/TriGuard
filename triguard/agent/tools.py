@@ -995,6 +995,46 @@ def _heuristic_detect_patterns(lines: List[str], center_line: int, search_range:
     return patterns
 
 
+@tool
+def test_sanitizer(
+    file_path: str,
+    method_name: str,
+    arg_template: Optional[List[str]] = None,
+    kind: str = "path",
+    base: Optional[str] = None,
+    class_name: Optional[str] = None,
+    setup: Optional[List[Dict]] = None,
+    extra_payloads: Optional[List[str]] = None,
+) -> str:
+    """EXECUTE a project method (normalizer / validator / encoder) on a fixed set of attack payloads.
+
+    Use this instead of simulating a project-specific guard, whenever the verdict
+    depends on what such a method does to attacker input (e.g. a custom canonicalize/cleanPath,
+    a path-containment check, an HTML escaper). The method runs sandboxed (no file, network or
+    process access); you only choose WHICH method to run and how the payload is passed.
+
+    Args:
+        file_path: Java source file declaring the method (relative to project root)
+        method_name: Method name (static or instance with no-arg constructor; String parameters only)
+        arg_template: Call arguments with "$PAYLOAD" marking the attacker-controlled one,
+            e.g. ["$PAYLOAD"] or ["/srv/static", "$PAYLOAD"]. Default ["$PAYLOAD"].
+        kind: "path" (traversal payloads) or "xss" (script-injection payloads)
+        base: For path checks, the trusted base/prefix; adds sibling-prefix payloads like "<base>X/secret"
+        class_name: Fully qualified class, only if it differs from the file's top-level class
+        setup: Static String-argument calls run first (sandboxed) to configure state the method
+            reads, e.g. [{"method": "com.example.StaticFiles.setBaseFolder", "args": ["public"]}]
+        extra_payloads: Additional payload strings to try (e.g. a bypass you suspect)
+    Varargs (String...) methods are supported. An arg_template without "$PAYLOAD" runs once
+    with those literal arguments.
+    """
+    from triguard.agent.payload_exec import format_results, run_method_on_payloads
+    ctx = get_tool_context()
+    res = run_method_on_payloads(ctx.project_root, file_path, method_name, arg_template or ["$PAYLOAD"],
+                                 kind=kind, class_name=class_name, base=base,
+                                 setup=setup or [], extra_payloads=extra_payloads or [])
+    return format_results(res, base=base, kind=kind)
+
+
 # ============================================================================
 # Tool Registry
 # ============================================================================
@@ -1026,6 +1066,9 @@ def get_all_tools() -> List:
         analyze_return_value,
         evaluate_condition,
         check_path_reachability,
+
+        # Guard sufficiency by execution (runs a project method on fixed payloads, sandboxed)
+        test_sanitizer,
     ]
 
 

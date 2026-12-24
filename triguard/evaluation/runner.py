@@ -417,7 +417,8 @@ class EvaluationRunner:
                 file_path=alert.file_path,
                 line_number=alert.line_number,
                 message=alert.message,
-                severity=alert.severity
+                severity=alert.severity,
+                dataflow_path=alert.dataflow,  # analyzer's source -> sink steps (first code flow)
             )
 
             # Analyze
@@ -566,7 +567,8 @@ class EvaluationRunner:
                 file_path=alert.file_path,
                 line_number=alert.line_number,
                 message=alert.message,
-                severity=alert.severity
+                severity=alert.severity,
+                dataflow_path=alert.dataflow,  # analyzer's source -> sink steps (first code flow)
             )
 
             try:

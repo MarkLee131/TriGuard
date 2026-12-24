@@ -114,6 +114,59 @@ class AgentState(TypedDict):
     tool_call_count: int
 
 
+# Build-layout conventions for code that is normally not deployed. Module markers are only
+# looked for in the directories ABOVE the source root: segments below it are Java package
+# names (e.g. OWASP Benchmark's `org/owasp/benchmark/testcode/`, which is production code
+# under src/main) and say nothing about deployment.
+_TEST_ROOT_RE = re.compile(r'(^|/)src/(test|it|integration-?test|testFixtures)/', re.IGNORECASE)
+_SOURCE_ROOT_RE = re.compile(r'(^|/)src/[^/]+/(java|kotlin|groovy|scala|resources|webapp)/', re.IGNORECASE)
+_NONPROD_MODULE_RE = re.compile(
+    r'(^|/)(testsuite|test-?apps?|tests?|integration-?tests?|it-tests?|samples?|examples?|demos?)/',
+    re.IGNORECASE)
+_PROD_ROOT_RE = re.compile(r'(^|/)src/main/', re.IGNORECASE)
+
+
+def _last_survivor_count(messages) -> Optional[int]:
+    """Surviving-payload count reported by the LAST test_sanitizer call of a phase (None if the
+    phase executed no guard). Read from the tool's machine-readable marker, not from LLM text."""
+    from triguard.agent.payload_exec import SURVIVOR_RE
+    for msg in reversed(list(messages or [])):
+        if getattr(msg, "type", None) == "tool" and getattr(msg, "name", None) == "test_sanitizer":
+            m = SURVIVOR_RE.search(_content_to_text(getattr(msg, "content", "")))
+            return int(m.group(1)) if m else None   # failed execution -> no constraint
+    return None
+
+
+def _apply_survivor_rule(phase_result: str, phase_tag: str, survivors: Optional[int]):
+    """Deterministic survivor rule: if the last executed guard step of this phase still lets a
+    payload through, the edge cannot be judged inconsistent -- the model cannot overrule it.
+    Returns (phase_result, overridden). The override is appended as the edge's own final block,
+    which `_extract_phase_consistency` reads as authoritative."""
+    if not survivors or _extract_phase_consistency(phase_result or "", phase_tag) is not False:
+        return phase_result, False
+    note = (f"\n<{phase_tag}><consistent>true</consistent><reason>Deterministic survivor rule: the last "
+            f"executed guard step (test_sanitizer) still let {survivors} payload(s) through, so this edge "
+            f"cannot be judged inconsistent; the model's inconsistent conclusion is overridden."
+            f"</reason></{phase_tag}>")
+    return (phase_result or "") + note, True
+
+
+def _location_context(file_path: str) -> str:
+    """Deterministic deployment hint for the I-O check, from the file path only."""
+    p = (file_path or "").replace("\\", "/")
+    m = _TEST_ROOT_RE.search(p)
+    if m:
+        return f"TEST source root (`src/{m.group(2)}/`): test code, not part of the deployed product by build convention."
+    root = _SOURCE_ROOT_RE.search(p)
+    m = _NONPROD_MODULE_RE.search(p[:root.start() + 1] if root else p)
+    if m:
+        return (f"Located in a `{m.group(2)}/` directory: by convention a test/sample/example/demo module, "
+                f"normally not deployed — keep only with evidence it ships in production.")
+    if _PROD_ROOT_RE.search(p):
+        return "Production source root (`src/main/`): deployed code (package/class names do not change this)."
+    return "No test/sample marker in the path; treat as production code unless the build shows otherwise."
+
+
 # ============================================================================
 # TriGuard Agent
 # ============================================================================
@@ -240,6 +293,8 @@ class TriGuardAgent:
 
         self.verbose = verbose
         self.project_root = project_root or config.project.root
+        self._last_phase_tool_calls: Optional[int] = None  # tool calls of the last tool-using phase
+        self._last_phase_survivors: Optional[int] = None  # survivors of its last test_sanitizer call
         self.model = model
         self.provider = llm_provider
         self.enable_logging = enable_logging
@@ -509,7 +564,8 @@ class TriGuardAgent:
             "message": alert.message,
             "intent": intent.to_prompt_context(),
             "mechanism": mechanism.to_prompt_context(),
-            "code_context": code_context
+            "code_context": code_context,
+            "location_context": _location_context(alert.file_path),
         }
 
         # For returning I-M data to cache
@@ -521,6 +577,7 @@ class TriGuardAgent:
         im_result = None
         early_terminated = False
         early_termination_phase = None
+        survivor_overrides: List[str] = []  # edges forced consistent by the survivor rule
 
         # ----- Ablation wiring -----
         # no_mo_check / no_io_check skip one phase; the remaining phases use the standard prompts.
@@ -559,6 +616,10 @@ class TriGuardAgent:
                 # mo_only decides alone: run tool-free to isolate the M-O edge (matches im_only).
                 mo_use_tools = mode != "mo_only"
                 mo_result = self._run_phase(mo_prompt, use_tools=mo_use_tools, max_iterations=max_iterations, system_prompt=ab_system)
+                if mo_use_tools and not mode:
+                    mo_result, hit = _apply_survivor_rule(mo_result, 'mo_result', self._last_phase_survivors)
+                    if hit:
+                        survivor_overrides.append("M-O")
                 mo_consistent = _extract_phase_consistency(mo_result, 'mo_result')
                 if mo_consistent is False and early_termination:
                     early_terminated = True
@@ -575,6 +636,24 @@ class TriGuardAgent:
                 io_prompt = io_template.format(**format_args)
                 io_result = self._run_phase(io_prompt, use_tools=True, max_iterations=max_iterations, system_prompt=ab_system)
                 io_consistent = _extract_phase_consistency(io_result, 'io_result')
+                # A "vulnerability present" conclusion reached without a single tool call has not
+                # verified deployment, source provenance or harm (Principles 5-7): ask once to
+                # investigate before it can retain the warning. Full mode only (ablations untouched).
+                if io_consistent is True and not mode and self._last_phase_tool_calls == 0:
+                    if self.verbose:
+                        print(f"  [Phase 2] I-O concluded without tools; re-checking once...")
+                    io_result = self._run_phase(
+                        "[You previously concluded consistent=true WITHOUT using any tool. Before concluding "
+                        "the vulnerability is present, use tools to verify: (1) the file is deployed "
+                        "(Principle 5), (2) the concrete entry point and who controls the value "
+                        "(Principle 6), (3) the concrete harm at the sink (Principle 7).]\n\n" + io_prompt,
+                        use_tools=True, max_iterations=max_iterations, system_prompt=ab_system)
+                    io_consistent = _extract_phase_consistency(io_result, 'io_result')
+                if not mode:
+                    io_result, hit = _apply_survivor_rule(io_result, 'io_result', self._last_phase_survivors)
+                    if hit:
+                        survivor_overrides.append("I-O")
+                        io_consistent = _extract_phase_consistency(io_result, 'io_result')
                 if io_consistent is False and early_termination:
                     early_terminated = True
                     early_termination_phase = "I-O"
@@ -714,6 +793,7 @@ class TriGuardAgent:
                 "tool_call_count": trace_summary.get("tool_calls", 0),
                 "early_terminated": early_terminated,
                 "early_termination_phase": early_termination_phase,
+                "survivor_overrides": survivor_overrides,
                 "phase_outputs": {
                     "mo": mo_result,
                     "io": io_result,
@@ -776,12 +856,16 @@ class TriGuardAgent:
             if self.trace:
                 self.trace.start_step()
 
+            self._last_phase_tool_calls = None
+            self._last_phase_survivors = None
             try:
                 final_state = self.graph.invoke(initial_state, config)
             except GraphRecursionError:
                 # Tool-call budget exhausted: return no result, so _analyze_phased
                 # retains the warning unless another edge fails.
                 return ""
+            self._last_phase_tool_calls = final_state.get("tool_call_count", 0)
+            self._last_phase_survivors = _last_survivor_count(final_state.get("messages", []))
 
             for msg in reversed(final_state.get("messages", [])):
                 if isinstance(msg, AIMessage) and msg.content:

@@ -65,7 +65,25 @@ When analyzing values (algorithms, configurations, inputs):
 2. **Trusted guard inputs** — the guard's own anchors, allowlists, or baselines must be trusted, NOT attacker-controlled. A containment check such as `isSub(root, path)` is ILLUSORY if `root` is itself built from attacker-supplied input (often in the same request) — the attacker simply moves the fence. Check where every operand of the guard comes from.
 3. **Coverage / dominance** — the guard executes on EVERY path that reaches this sink, before the sink, and constrains the EXACT tainted value that reaches it (not a sibling variable, not only some call sites).
 
-If you cannot positively establish all three, the guard is NOT a valid reason for FP -> consistent=true. When in doubt about a guard's sufficiency, prefer consistent=true (keeping a real bug for review is safer than discarding it).
+If you cannot positively establish all three, the guard is NOT a valid reason for FP -> consistent=true.
+
+**Decide sufficiency with concrete payloads, in BOTH directions.** Judging a guard by its name, or by whether it calls a particular API (e.g. `toRealPath`), is wrong both ways: a custom canonicalizer that returns null/throws on escape can be fully sufficient, and a "canonicalize + startsWith" check can still be bypassed. So:
+1. List, in order, EVERY transformation the tainted value goes through between the guard and the sink — including ones AFTER the guard (URL decoding, `\` -> `/` rewriting, path joining/`cleanPath`, string concatenation with a base) — and read each implementation with your tools.
+2. **EXECUTE, do not simulate, every project-defined step**: for each transformation or check implemented in the project (e.g. `canonical`, `cleanPath`, `normalize`, `isValid...`, `escape...`), call `test_sanitizer(file_path, method_name, arg_template, kind, base)`; it runs that method on the standard payloads below and returns what each becomes. Feed a step's surviving outputs into the next step (use `arg_template` to add prefixes such as the base folder, e.g. `["public/$PAYLOAD"]`; if the check reads configured global state such as a base folder, set it with `setup`; add suspected bypasses with `extra_payloads`). If the tool reports an error for a step, say so and treat that step as unverified. Only JDK/library steps whose behavior is standard may be reasoned about directly. Payloads covered:
+   - path traversal: `../x`, `..\x`, `%2e%2e%2f`, `%252e%252e%252f`, an absolute path `/etc/passwd`, a drive/scheme prefix `x:\..\..\x`, and a sibling prefix `<base>X/...` (defeats a String `startsWith(base)` without a trailing separator);
+   - XSS: `<script>`, `"><svg onload=x>`, `' onmouseover=x '`, `javascript:x`.
+3. Report EVERY payload in `<payload_test>`, each with its value after each transformation — skipping payloads is not allowed. Watch for: `\` rewritten to `/` AFTER a check; special handling of `:` or scheme/drive prefixes; decoding that happens after the check; and a String `startsWith(base)` whose base has no trailing separator (it admits sibling folders such as `baseX/`). If you cannot determine from the code what a transformation does to a payload, the guard is NOT verified.
+4. **Sufficient** (may justify consistent=false) only if EVERY payload is rejected or neutralized at the point it reaches the sink. **Insufficient** if you can write down ONE concrete payload that survives all transformations and reaches outside the intended scope — state that payload in your reason.
+A guard having been added by an earlier security fix is NOT evidence either way: incomplete fixes that are later bypassed are common, so test it like any other guard.
+When you genuinely cannot read the guard's implementation (e.g. a closed third-party library), prefer consistent=true.
+
+### Principle 5: Walk the Whole Flow, Not Just the Sink
+
+The reported flow can be broken anywhere between source and sink. Check every intermediate method on the CodeQL path (use the flow steps shown and read the callers/callees):
+- early returns / branches that make the sink unreachable for this data (e.g. `if (isVirtual) return;` before the call);
+- type constraints: a branch guarded by `instanceof X` only runs when the runtime value really is an X — check what type the tainted value actually has at runtime;
+- taint carried through containers (map keys/values, fields, lists): keep following it to the reported sink line; do NOT stop at the point where it is stored in memory.
+If the flow is broken, consistent=false (cite the line). If it continues to the sink, keep following it.
 
 ### Principle 4: Context Validity
 
@@ -113,6 +131,8 @@ Provide result:
     <flow_exists>For flow-based: does the dangerous flow exist?</flow_exists>
     <mitigation_analysis>Is there mitigation? Does it prevent THIS specific threat?</mitigation_analysis>
     <guard_sufficiency>If a guard/sanitizer is present: is it COMPLETE (blocks all vectors), are its own inputs/anchors TRUSTED (not attacker-controlled), and does it DOMINATE every path to this sink? If any is unverified, the guard does not establish FP.</guard_sufficiency>
+    <payload_test>If a guard matters: the ordered transformations from guard to sink, and what each standard payload becomes at the sink. Name a surviving payload if one exists.</payload_test>
+    <flow_walk>Intermediate methods on the path you checked, and any early return / type constraint / container hop that breaks or continues the flow.</flow_walk>
     <context_valid>Is the context security-sensitive and reachable?</context_valid>
   </evidence>
 
