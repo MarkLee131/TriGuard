@@ -35,16 +35,21 @@ h1, h2, h3 {line-height: 1.16; font-weight: 650; letter-spacing: -.025em; text-w
 h1 {font-size: clamp(2rem, 4vw, 2.875rem); margin: .68rem 0 1.2rem; line-height: 1.1}
 header p {font-size: clamp(1.125rem, 2vw, 1.3rem); max-width: 54rem; line-height: 1.45}
 .authors {margin-top: 2rem}
-.authors h2 {font-size: 1.3125rem; margin-bottom: 1rem}
-.authors ul {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 32rem; gap: .75rem; list-style: none; padding: 0}
+.authors h2 {font-size: 1.3125rem; font-weight: 600; line-height: 1.2; margin-bottom: 1rem}
+.authors ul {list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.5rem .75rem; padding: 0}
 .authors li {text-align: center}
 .authors a, .links a {font-weight: 600}
-.authors a {display: inline-block}
+.authors a {display: inline-block; white-space: nowrap}
 .portrait {display: block; width: 96px; height: 96px; margin: 0 auto .5rem; overflow: hidden; border-radius: 50%}
 .portrait img {display: block; object-fit: cover; object-position: top center}
 .portrait img[src$="kaixuan-li.jpg"] {transform: scale(2.15); transform-origin: 52% 14%}
 .portrait img[src$="yixiang-chen.jpg"] {padding-inline: 12%; background: #428eda}
-.affiliation {display: block; color: var(--muted); font-size: .875rem; text-wrap: balance}
+@media (max-width: 900px) {
+  .authors ul {grid-template-columns: repeat(3, minmax(0, 1fr))}
+}
+@media (max-width: 440px) {
+  .authors ul {grid-template-columns: repeat(2, minmax(0, 1fr))}
+}
 h2 {font-size: 1.8rem}
 h3 {font-size: 1.34rem}
 h3 + p {margin-top: .85rem}
@@ -127,8 +132,6 @@ pre {font-size: .89rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: 
   h1 {font-size: clamp(1.65rem, 7.45vw, 2.1rem)}
   .triangle text {font-size: 21px}
   :root {scroll-padding-top: 6.75rem}
-  .authors {margin-top: 1.5rem}
-  .affiliation {font-size: .8125rem}
   header {padding-block: 2rem}
   #film {padding-bottom: 3rem}
   .poster {aspect-ratio: auto; padding: 1.3rem 0 1rem}
