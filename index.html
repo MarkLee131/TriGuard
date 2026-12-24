@@ -7,8 +7,8 @@
   <title>TriGuard · ICSE 2027</title>
   <meta name="description" content="An LLM agent that checks why a static analysis warning fired and whether its detection rule matches the risk it claims to detect.">
   <link rel="icon" href="media/TriGuard.png">
-  <link rel="stylesheet" href="style.css?v=authors-centered">
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="style.css?v=film">
+  <script defer src="site.js?v=film"></script>
 </head>
 <body id="top">
   <nav aria-label="Project">
@@ -46,91 +46,9 @@
     </header>
 
     <section class="wrap" id="film" aria-label="Where Did “Weak” Come From?">
-      <video controls playsinline preload="metadata" poster="media/triguard-poster.jpg"
+      <video controls controlslist="nodownload" playsinline preload="metadata" poster="media/triguard-poster.jpg"
              src="media/triguard-film.mp4" aria-label="TriGuard film with English text and music"></video>
-      <div class="poster" data-scene="0" hidden>
-        <canvas aria-hidden="true"></canvas>
-        <div class="imprint"><span class="logo" aria-hidden="true"></span>TRIGUARD</div>
-        <div class="frame">
-          <div class="scenes" aria-live="polite">
-            <div>
-              <h2>Where Did “Weak” Come From?</h2>
-              <p>Check the warning. <em>Question the rule.</em></p>
-            </div>
-            <div hidden>
-              <small>Mechanism &amp; Observation</small>
-              <h2>Did the code match?</h2>
-              <p>Yes. CodeQL looked for the name “EC”. Apache Dubbo used that name to request a key pair.</p>
-            </div>
-            <div hidden>
-              <small>Intent &amp; Observation</small>
-              <h2>Was this use weak?</h2>
-              <p>No. Dubbo chose a specific curve, secp256r1. The name alone gave CodeQL too little evidence to judge that choice.</p>
-            </div>
-            <div hidden>
-              <small>Intent &amp; Mechanism</small>
-              <h2>Is the rule too broad?</h2>
-              <p>Yes. Matching a name caught safe uses too. CodeQL maintainers merged a fix to the rule in #21594.</p>
-            </div>
-          </div>
-          <svg class="triangle" viewBox="0 0 500 470" aria-label="The Semantic Consistency Triangle connects Intent, Mechanism and Observation." role="img">
-            <defs>
-              <linearGradient id="ice" x2="1" y2=".6">
-                <stop stop-color="#2d78b4"/><stop offset=".5" stop-color="#deffff"/><stop offset="1" stop-color="#4bceff"/>
-              </linearGradient>
-              <linearGradient id="ore" x2=".7" y2="1">
-                <stop stop-color="#ba712c"/><stop offset=".55" stop-color="#fff6cd"/><stop offset="1" stop-color="#ffae38"/>
-              </linearGradient>
-              <radialGradient id="gem">
-                <stop stop-color="white"/><stop offset=".22" stop-color="#fff"/>
-                <stop offset=".4" stop-color="#96efff" stop-opacity=".8"/><stop offset="1" stop-color="#32c5ff" stop-opacity="0"/>
-              </radialGradient>
-              <path id="shape" d="M250 74Q82 158 68 389Q250 465 432 389Q418 158 250 74Z"/>
-              <g id="point">
-                <circle r="21" fill="url(#gem)"/>
-                <circle r="15" stroke="#a6deff" fill="none" opacity=".6"/>
-                <circle r="26" stroke="#a6deff" fill="none" opacity=".35" stroke-dasharray="2 4"/>
-              </g>
-              <g id="facet">
-                <path d="M250 74 68 389H432Z" stroke-width=".85"/>
-                <path d="M250 74V389M68 389 341 231.5M432 389 159 231.5"/>
-              </g>
-            </defs>
-            <g fill="none" stroke="#8bcaff" opacity=".37" stroke-width=".8">
-              <circle cx="250" cy="284" r="210" stroke-dasharray="2 6"/>
-              <circle cx="250" cy="284" r="220" stroke-opacity=".55"/>
-              <circle cx="250" cy="284" r="105"/>
-              <use href="#facet"/>
-              <use href="#facet" transform="translate(250 284) rotate(180) scale(.5) translate(-250 -284)"/>
-            </g>
-            <g class="lattice" fill="none" stroke-width=".95"></g>
-            <g fill="none" stroke-linecap="round" stroke-width="3">
-              <path class="edge mo" stroke="#87dfff" d="M68 389Q250 465 432 389"/>
-              <path class="edge io" stroke="url(#ice)" d="M432 389Q418 158 250 74"/>
-              <path class="edge im" stroke="url(#ore)" d="M250 74Q82 158 68 389"/>
-            </g>
-            <use href="#point" x="250" y="74"/><use href="#point" x="68" y="389"/><use href="#point" x="432" y="389"/>
-            <g fill="#e0f4ff" font-family="system-ui,sans-serif" font-size="19" text-anchor="middle" letter-spacing="1.2">
-              <text x="250" y="33">Intent</text>
-              <text x="76" y="442">Mechanism</text>
-              <text x="423" y="442">Observation</text>
-            </g>
-          </svg>
-        </div>
-        <div class="chapters" role="group" aria-label="Explore the three checks" hidden>
-          <button aria-pressed="true">Intro</button>
-          <button aria-pressed="false">Match</button>
-          <button aria-pressed="false">Risk</button>
-          <button aria-pressed="false">Rule</button>
-        </div>
-      </div>
-      <div class="caption">
-        <p>Where Did “Weak” Come From? · <span>1 min 48 sec</span></p>
-        <div class="film-tools">
-          <button type="button" id="switch-view" hidden>Explore the triangle</button>
-          <a id="download" href="media/triguard-film.mp4" download="TriGuard.mp4">Download MP4</a>
-        </div>
-      </div>
+      <p class="caption">Where Did “Weak” Come From? · <time datetime="PT1M48S">1 min 48 sec</time></p>
     </section>
 
     <section id="method" class="band">

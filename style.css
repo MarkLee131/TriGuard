@@ -22,7 +22,7 @@ button, summary {cursor: pointer}
 :focus-visible {outline: 3px solid #43abf9; outline-offset: 3px}
 .wrap {max-width: 70rem; padding-inline: 1.5rem; margin: auto}
 nav {position: sticky; top: 0; z-index: 2; background: #161617; border-bottom: 1px solid #ffffff30}
-nav .wrap, .brand, .links, .citation-head, .imprint {display: flex; align-items: center; gap: 2rem}
+nav .wrap, .brand, .links, .citation-head {display: flex; align-items: center; gap: 2rem}
 nav .wrap {min-height: 3.375rem}
 nav a {color: #fafafa; font-size: 1rem; font-weight: 600}
 .logo {display:inline-block; width:32px; height:32px; border-radius:50%; background: #060b14 url(media/TriGuard.png) 48% 31%/180% auto no-repeat}
@@ -48,33 +48,7 @@ h3 {font-size: 1.34rem}
 h3 + p {margin-top: .85rem}
 p + p, .links, .experiment + p, pre, table {margin-top: 1.05rem}
 #film {padding-bottom: 4.5rem}
-video, .poster {width: 100%; display: block; aspect-ratio: 16/9; background: #060b14; border-radius: 12px}
-.poster {
-  position: relative; isolation: isolate; overflow: hidden; color: #f1f9ff; container-type: inline-size;
-  background: radial-gradient(ellipse at 74% 48%, #133955 0, transparent 44%),
-              radial-gradient(ellipse at 14% 20%, #0e2137, transparent 49%), #040812;
-}
-canvas {position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1}
-.imprint {position: absolute; top: 7%; left: 6%; font: 600 .825rem monospace; letter-spacing: .28em; gap: .7rem; color: #d6e9f7}
-.frame {display: grid; grid-template-columns: 53% 47%; align-items: center; width: 90%; margin-left: 6%; height: 91%}
-.triangle {display: block; width: 100%; overflow: visible}
-.edge {filter: drop-shadow(0 0 6px #44cfff); transition: opacity .35s, stroke-width .35s}
-.im {filter: drop-shadow(0 0 6px #ffb957)}
-[data-scene="2"] .io {stroke: #ff877e; stroke-dasharray: 166 32 166; filter: drop-shadow(0 0 6px #ff8278)}
-[data-scene="2"] small {color: #ff9991}
-.poster:not([data-scene="0"]) .edge {opacity: .16}
-[data-scene="1"] .edge.mo, [data-scene="2"] .edge.io, [data-scene="3"] .edge.im {opacity: 1; stroke-width: 5}
-.scenes h2 {font-weight: 540; font-size: 4cqw; line-height: 1.09; margin: 1.2cqw 0 2cqw; letter-spacing: -.04em; text-wrap: initial}
-.scenes p {font-size: max(1rem, 1.85cqw); line-height: 1.5; max-width: 91%; color: #c2d6e9}
-.scenes small {font: 500 max(.8rem, 1.4cqw) monospace; color: #7bdcff; letter-spacing: .06em}
-[data-scene="3"] small {color: #ffcf87}
-.scenes > :first-child h2 {text-wrap: balance; font-size: 5.25cqw; letter-spacing: -.056em}
-.scenes > :first-child p {font: italic 2.48cqw/1.3 Georgia, serif; color: #ecf4ff; max-width: none}
-.scenes em {color: #7bdefe}
-.chapters {position: absolute; inset: auto 6% 4%; display: flex; gap: 1.6cqw}
-.chapters button {flex: 1; border-top: 2px solid #899ebc61; color: #b9c9dc; padding: 1.5cqw 0 .5cqw; font-size: max(.9rem, 1.6cqw); text-align: left}
-.chapters button:is(:hover,[aria-pressed=true]) {border-color: #70d9fb; color: #fff}
-[data-scene="3"] .chapters button[aria-pressed=true] {border-color: #ffcf87}
+video {width: 100%; display: block; aspect-ratio: 16/9; background: #060b14; border-radius: 12px}
 .caption {margin-top: .8rem; color: var(--muted); font-size: .9rem}
 .band {padding-block: clamp(3rem, 6vw, 5rem)}
 .band:nth-child(odd) {background: var(--wash)}
@@ -121,23 +95,10 @@ pre {font-size: .89rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: 
   nav a:nth-child(3), nav a:nth-child(4) {text-align: center}
   nav a:nth-last-of-type(2) {text-align: right}
   nav .github {justify-self: end}
-  canvas {object-fit: cover; object-position: 68% 50%; opacity: .57}
   h1 {font-size: clamp(1.65rem, 7.45vw, 2.1rem)}
-  .triangle text {font-size: 21px}
   :root {scroll-padding-top: 6.75rem}
   header {padding-block: 2rem}
   #film {padding-bottom: 3rem}
-  .poster {aspect-ratio: auto; padding: 1.3rem 0 1rem}
-  .imprint {position: static; margin-left: 6%}
-  .frame {display: flex; flex-direction: column; width: 88%; height: auto; justify-content: center}
-  .triangle {width: min(94%, 20rem); margin-block: 1rem 1.5rem; order: -1}
-  .scenes {width: 100%; min-height: 11.5rem; display: grid; align-items: center}
-  .scenes h2 {font-size: 1.65rem; margin: .5rem 0}
-  .scenes p {font-size: 1rem; max-width: none}
-  .scenes > :first-child h2 {font-size: min(9cqw, 3rem)}
-  .scenes > :first-child p {font-size: min(5.65cqw, 1.6rem)}
-  .chapters {position: static; margin: 1rem 6% 0}
-  .chapters button {font-size: .875rem; padding-block: .75rem; text-align: center}
   .legend {gap: .8rem}
   .chart, table {font-size: .875rem}
   .chart > div:not(.legend) {grid-template-columns: 4.7rem auto}
@@ -147,16 +108,7 @@ pre {font-size: .89rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: 
   .verdict strong {font-size: 1.06rem}
 }
 @media (max-width: 400px) {
-  .scenes {min-height: 15rem}
-  .chapters button {font-size: .81rem}
   .citation-head {gap: .5rem}
   table {font-size: .825rem}
   th, td {padding-left: .25rem}
 }
-@media (prefers-reduced-motion: reduce) {
-  .edge {transition: none}
-}
-
-.caption, .film-tools {display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1.3rem}
-.caption {justify-content: space-between}
-.film-tools button:hover {text-decoration: underline; text-underline-offset: .2em}
