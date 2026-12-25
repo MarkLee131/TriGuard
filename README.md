@@ -6,16 +6,10 @@
 
 <p align="center">
   <a href="#-citation"><img alt="ICSE 2027" src="https://img.shields.io/badge/ICSE%202027-Accepted-1f6feb?style=flat-square"/></a>
+  <a href="https://arxiv.org/abs/2612.40696"><img alt="arXiv: 2612.40696" src="https://img.shields.io/badge/arXiv-2612.40696-B31B1B?style=flat-square&amp;logo=arxiv&amp;logoColor=white"/></a>
+  <a href="https://marklee131.github.io/TriGuard/"><img alt="Project Website" src="https://img.shields.io/badge/Project-Website-0969DA?style=flat-square"/></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue.svg?style=flat-square"/></a>
   <a href="https://www.python.org/"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10+-3776AB.svg?style=flat-square&logo=python&logoColor=white"/></a>
-</p>
-
-<p align="center">
-  <a href="https://arxiv.org/abs/2612.40696"><strong>Paper (arXiv)</strong></a>
-  &emsp;
-  <a href="https://marklee131.github.io/TriGuard/"><strong>Project Website</strong></a>
-  &emsp;
-  <a href="https://marklee131.github.io/TriGuard/#film"><strong>Watch the Film</strong></a>
 </p>
 
 ## 💡 Overview
