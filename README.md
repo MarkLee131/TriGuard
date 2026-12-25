@@ -11,6 +11,8 @@
 </p>
 
 <p align="center">
+  <a href="https://arxiv.org/abs/2612.40696"><strong>Paper (arXiv)</strong></a>
+  &emsp;
   <a href="https://marklee131.github.io/TriGuard/"><strong>Project Website</strong></a>
   &emsp;
   <a href="https://marklee131.github.io/TriGuard/#film"><strong>Watch the Film</strong></a>
